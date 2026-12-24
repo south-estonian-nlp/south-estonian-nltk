@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, field
 from types import SimpleNamespace
@@ -35,6 +36,7 @@ _LAYER_ALIASES: dict[str, str] = {
     "verb_chains": "verb_chains",
     "phrases": "phrases",
     "sentiment": "sentiment",
+    "syntax": "syntax",
 }
 
 
@@ -132,11 +134,12 @@ class Document:
 
     @property
     def lemmas(self) -> tuple[str, ...]:
-        """Best available lemma per token (GiellaLT analysis if present, else surface text)."""
+        """Best available lemma per token: GiellaLT analysis, then the syntax layer, then the word itself."""
+        parsed = {item.start: item.lemma for item in self._syntax_layer() if item.lemma != "_"}
         out: list[str] = []
         for token in self.tokens:
             readings = self.analyses.get(token.text, ())
-            out.append(readings[0].lemma if readings else token.text)
+            out.append(readings[0].lemma if readings else parsed.get(token.start, token.text))
         return tuple(out)
 
     @property
@@ -182,18 +185,45 @@ class Document:
                                 lemma=next((a.lemma for a in self.analyses.get(t.text, ())), t.text))
                 for t in self.tokens
             )
+        if key == "syntax" and self.syntax is not None:
+            return self._syntax_layer()
         tagged = {"pos": self.pos_tags, "ner": self.entities, "rule_entities": self.entities,
                   "clauses": self.clauses, "verb_chains": self.verb_chains, "phrases": self.phrases}
         if tagged.get(key):
             return Layer(tagged[key])
         raise KeyError(f"No {name!r} layer. Add it with doc.tag_layer({name!r}).")
 
-    def tag_layer(self, *names: str) -> Document:
+    def _syntax_layer(self) -> Layer:
+        """One item per word, with the attribute names of EstNLTK's syntax layers."""
+        layer, cursor = Layer(), 0
+        for sentence in self.syntax or ():
+            items = {}
+            for row in sentence.rows:
+                if not row.id.isdigit():
+                    continue
+                offsets = re.search(r"TokenRange=(\d+):(\d+)", row.misc)
+                start = int(offsets[1]) if offsets else self.text.find(row.form, cursor)
+                if start < 0:
+                    raise ValueError(f"Syntax word {row.form!r} is not in the text.")
+                cursor = int(offsets[2]) if offsets else start + len(row.form)
+                feats = dict(part.split("=", 1) for part in row.feats.split("|") if "=" in part)
+                items[row.id] = SimpleNamespace(
+                    text=self.text[start:cursor], start=start, end=cursor, id=int(row.id), lemma=row.lemma,
+                    upostag=row.upos, feats=feats, head=int(row.head) if row.head.isdigit() else None,
+                    deprel=row.deprel, parent_span=None)
+            for item in items.values():
+                parent = items.get(str(item.head))
+                item.parent_span = Span(parent.start, parent.end) if parent else None
+            layer.extend(items.values())
+        return layer
+
+    def tag_layer(self, *names: str, tagger: Any = None) -> Document:
         """Add layers to this document and return it, as EstNLTK's ``Text.tag_layer`` does.
 
         Layers: ``'pos'``, ``'ner'``, ``'rule_entities'``, ``'clauses'``, ``'verb_chains'``,
-        ``'phrases'``, ``'sentiment'`` and ``'morph_analysis'`` (needs GiellaLT). Words and
-        sentences are always there. Without names, adds ``'pos'`` and ``'ner'``.
+        ``'phrases'``, ``'sentiment'``, ``'morph_analysis'`` (needs GiellaLT) and ``'syntax'``
+        (needs ``[neural]``). Words and sentences are always there. Without names, adds ``'pos'``
+        and ``'ner'``. ``tagger``, such as a ``NeuralTagger``, makes the pos, ner and syntax layers.
         """
         keys = []
         for name in names or ("pos", "ner"):
@@ -210,10 +240,15 @@ class Document:
                 self.analyses = Giella.from_env().analyze_many(words, self.lang)
             elif key == "pos":
                 from .pos_tagger import POSTagger
-                self.pos_tags = tuple(POSTagger.default().tag_spans(self.text, lang=self.lang))
+                self.pos_tags = tuple((tagger or POSTagger.default()).tag_spans(self.text, lang=self.lang))
+            elif key == "syntax":
+                from .neural import NeuralTagger
+                parser = tagger or NeuralTagger.default()
+                self.syntax = tuple(parse_conllu(parser(self.text, self.lang).conllu or ""))
             elif key == "ner":
                 from .ner import extract_named_entities
-                entities.extend(extract_named_entities(self.text, self.lang))
+                extract = tagger.extract if tagger else extract_named_entities
+                entities.extend(extract(self.text, self.lang))
             elif key == "rule_entities":
                 from .extractors import extract_rule_entities
                 entities.extend(extract_rule_entities(self.text, self.lang))

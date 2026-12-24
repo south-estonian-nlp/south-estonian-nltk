@@ -18,6 +18,7 @@ from .keywords import extract_keywords
 from .langid import LanguageClassifier
 from .metrics import lexical_diversity, readability
 from .ner import GazetteerNER, extract_named_entities
+from .neural import NeuralTagger, SpellingFix, correct_spelling, word_sense
 from .nlp import (
     FreqDist,
     bigrams,
@@ -53,6 +54,7 @@ __all__ = [
     "GazetteerNER",
     "Giella",
     "LanguageClassifier",
+    "NeuralTagger",
     "POSTagger",
     "Pipeline",
     "ResourceUnavailable",
@@ -60,12 +62,14 @@ __all__ = [
     "SmugriTranslator",
     "Span",
     "Speller",
+    "SpellingFix",
     "Token",
     "analyze_sentiment",
     "bigrams",
     "check_grammar",
     "concordance",
     "corpus",
+    "correct_spelling",
     "download",
     "edit_distance",
     "extract_addresses",
@@ -99,5 +103,6 @@ __all__ = [
     "syllabify",
     "trigrams",
     "variety",
+    "word_sense",
     "word_tokenize",
 ]

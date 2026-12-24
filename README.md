@@ -28,7 +28,7 @@ Requires Python 3.11+.
 pip install "south-estonian-nltk[hub]"
 ```
 
-`[hub]` adds Hugging Face downloads. Leave it out if you only need the text tools.
+`[hub]` adds Hugging Face downloads. Leave it out if you only need the text tools. For the neural tools and translation, install `[neural]` instead.
 
 ## Example
 
@@ -61,6 +61,7 @@ se.redact("Jaan Kask, Riia 23, +372 5123 4567, jaan@example.ee")
 | Analysis | `analyze_sentiment`, `readability`, `lexical_diversity`, `split_compound`, `fuzzy_match` |
 | Documents | `Document`, `Pipeline`, `read_conllu`, `format_conllu` |
 | Models | `Giella`, `Speller`, `check_grammar`, `find_estonian_words`, `syllabify`, `hyphenate`, `LanguageClassifier`, `SmugriTranslator` |
+| Neural | `NeuralTagger` (tags, lemmas, names, syntax), `word_sense`, `correct_spelling` |
 | Data | `south_estonian_nltk.corpus`: corpora, word lists, dictionary, parallel texts, WordNet, treebanks |
 
 The tagger, entity, clause and sentiment tools are small rule-based or statistical tools. Check their output before you rely on it. The part-of-speech tagger agrees with the machine-made silver treebanks on about 92% of Võro, 90% of Seto and 86–90% of Mulgi tokens.
@@ -93,6 +94,7 @@ se-nlp pipeline --ner --pos --format conllu "Mi kõnõlõ kiilt."
 
 - [Text and pipeline](https://github.com/south-estonian-nlp/south-estonian-nltk/blob/main/docs/text-and-pipeline.md)
 - [Morphology and spelling](https://github.com/south-estonian-nlp/south-estonian-nltk/blob/main/docs/morphology.md)
+- [Neural tools](https://github.com/south-estonian-nlp/south-estonian-nltk/blob/main/docs/neural.md)
 - [Corpora, dictionary and WordNet](https://github.com/south-estonian-nlp/south-estonian-nltk/blob/main/docs/corpora-and-wordnet.md)
 - [Downloads](https://github.com/south-estonian-nlp/south-estonian-nltk/blob/main/docs/huggingface-hub.md)
 - [EstNLTK, other adapters and command line](https://github.com/south-estonian-nlp/south-estonian-nltk/blob/main/docs/adapters-and-cli.md)

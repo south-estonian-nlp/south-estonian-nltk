@@ -20,6 +20,7 @@ DEFAULT_ANNOTATIONS_REPO = "south-estonian-nlp/south-estonian-annotations-silver
 DEFAULT_WORDNET_REPO = "south-estonian-nlp/south-estonian-wordnet"
 DEFAULT_GIELLA_REPO = "south-estonian-nlp/south-estonian-giellalt"
 DEFAULT_LID_REPO = "south-estonian-nlp/south-estonian-langid"
+DEFAULT_NEURAL_REPO = "south-estonian-nlp/south-estonian-estroberta"
 
 # What to tell people when they download a dataset, and its licence files.
 DATASET_TERMS: dict[str, tuple[str, tuple[str, ...]]] = {
@@ -186,6 +187,16 @@ RESOURCES: dict[str, ResourceSpec] = {
         tier="model",
         public_repo_env="SE_HF_LID_REPO",
         public_repo_default=DEFAULT_LID_REPO,
+    ),
+    "neural": ResourceSpec(
+        name="neural",
+        repo_type="model",
+        hf_path="",
+        is_dir=True,
+        description="EstRoBERTa model for tags, lemmas, syntax, names, word senses and spelling (Võro, Seto, Mulgi)",
+        tier="model",
+        public_repo_env="SE_HF_NEURAL_REPO",
+        public_repo_default=DEFAULT_NEURAL_REPO,
     ),
 }
 

@@ -47,7 +47,7 @@ udpipe = ConlluCommand(["udpipe", "--tokenize", "--tag", "--parse", "model.udpip
 
 ## Translation
 
-Needs `[mt]`. Uses [TartuNLP's SMUGRI model](https://huggingface.co/tartuNLP/m2m100_418M_smugri) (MIT) on your own machine. It translates Võro to and from et, en, fi, ru, hu, lv and no, and Seto into those.
+Needs `[neural]` or `[mt]`. Uses [TartuNLP's SMUGRI model](https://huggingface.co/tartuNLP/m2m100_418M_smugri) (MIT) on your own machine. It translates Võro to and from et, en, fi, ru, hu, lv and no, and Seto into those.
 
 ```python
 from south_estonian_nltk import SmugriTranslator
