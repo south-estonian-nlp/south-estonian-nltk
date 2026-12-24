@@ -11,11 +11,9 @@ from south_estonian_nltk.giella import Analysis
 from south_estonian_nltk.similarity import (
     FuzzyMatch,
     dialect_fuzzy_key,
-    dialect_similarity,
     edit_distance,
     fuzzy_match,
     jaccard_similarity,
-    normalized_edit_similarity,
 )
 
 
@@ -98,15 +96,13 @@ class TestCompounds(unittest.TestCase):
 
 
 class TestSimilarity(unittest.TestCase):
-    def test_edit_distance_and_normalized(self) -> None:
+    def test_edit_distance(self) -> None:
         self.assertEqual(edit_distance("võro", "võro"), 0)
         self.assertEqual(edit_distance("võro", "võru"), 1)
         self.assertEqual(edit_distance("", "maa"), 3)
         # Adjacent transposition: Levenshtein = 2, Damerau-Levenshtein = 1
         self.assertEqual(edit_distance("laul", "lual", transposition=False), 2)
         self.assertEqual(edit_distance("laul", "lual", transposition=True), 1)
-        self.assertAlmostEqual(normalized_edit_similarity("võro", "võru"), 0.75)
-        self.assertEqual(normalized_edit_similarity("", ""), 1.0)
 
     def test_jaccard_similarity(self) -> None:
         self.assertEqual(jaccard_similarity("võro", "võro", n=3), 1.0)
@@ -145,13 +141,11 @@ class TestSimilarity(unittest.TestCase):
             dialect_fuzzy_key("tene", harmonize_vowels=True),
         )
 
-    def test_dialect_similarity_and_fuzzy_match(self) -> None:
-        self.assertEqual(dialect_similarity("Võron", "Võron"), 1.0)
-        sim_voro = dialect_similarity("Võroh", "Võron")
-        self.assertGreater(sim_voro, 0.9)
-        sim_neg = dialect_similarity("olõ-iq", "olõ-i’")
-        self.assertGreater(sim_neg, 0.9)
-        self.assertGreater(sim_voro, dialect_similarity("Võroh", "Tarto"))
+    def test_fuzzy_match(self) -> None:
+        self.assertEqual(fuzzy_match("Võron", ["Võron"])[0].score, 1.0)
+        self.assertGreater(fuzzy_match("Võroh", ["Võron"])[0].score, 0.9)
+        self.assertGreater(fuzzy_match("olõ-iq", ["olõ-i’"])[0].score, 0.9)
+        self.assertEqual(fuzzy_match("Võroh", ["Tarto"]), [])
 
         matches = fuzzy_match(
             "Võroh",

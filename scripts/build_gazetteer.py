@@ -6,19 +6,21 @@ Generates:
   - src/south_estonian_nltk/data/names.json.gz       (given_names, surnames, common_word_names)
 
 Sources:
-  1. Local Võro Wikipedia / Wikidata sitelinks (LE-wordnet/data/vrowiki_sitelinks.json)
+  1. Wikidata items that have a Võro Wikipedia article: their types and article titles
   2. Wikidata SPARQL (South Estonian counties: Võru, Põlva, Valga, Viljandi, Tartu —
      villages, towns, parishes, water bodies, hills, municipalities, schools, museums,
-     organizations, companies) — optional live fetch or pre-fetched JSON cache.
+     organizations, companies).
   3. Curated Estonian & South Estonian (Võro/Seto/Mulgi/Tartu) given names, surnames,
      and common-word ambiguity guard list.
 
-Usage:
-  # Fetch Wikidata SPARQL cache only (requires network):
-  python3 scripts/build_gazetteer.py --fetch-only --wikidata-cache /tmp/wikidata_se.json
+All Wikidata content used here is CC0.
 
-  # Build gzipped datasets from local Võro Wiki + optional Wikidata cache (offline):
-  python3 scripts/build_gazetteer.py --wikidata-cache /tmp/wikidata_se.json
+Usage:
+  # Fetch from Wikidata, save the answers and build:
+  python3 scripts/build_gazetteer.py --fetch --wikidata-cache wikidata.json
+
+  # Build again from the saved answers (offline):
+  python3 scripts/build_gazetteer.py --wikidata-cache wikidata.json
 """
 from __future__ import annotations
 
@@ -36,7 +38,6 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_VROWIKI = REPO_ROOT.parent / "LE-wordnet" / "data" / "vrowiki_sitelinks.json"
 DATA_DIR = REPO_ROOT / "src" / "south_estonian_nltk" / "data"
 GAZETTEER_OUT = DATA_DIR / "gazetteer.jsonl.gz"
 NAMES_OUT = DATA_DIR / "names.json.gz"
@@ -1573,6 +1574,20 @@ CURATED_SURNAMES: tuple[str, ...] = (
     "žukovski", "žuravljov", "žuravljova", "žurba", "žutškov",
 )
 
+USER_AGENT = "south-estonian-nltk-gazetteer/1.0 (https://github.com/south-estonian-nlp/south-estonian-nltk)"
+
+# Every item with a Võro Wikipedia article: its titles and its types. One query for all of it times out.
+# "p:P31/ps:P31" also returns types that Wikidata does not rank first, such as "country" for England.
+_HAS_VRO_ARTICLE = "?a schema:isPartOf <https://fiu-vro.wikipedia.org/> ; schema:about ?item"
+VROWIKI_QUERIES: dict[str, str] = {
+    "vro": f"SELECT ?item ?value WHERE {{ {_HAS_VRO_ARTICLE} ; schema:name ?value . }}",
+    "et": f"SELECT ?item ?value WHERE {{ {_HAS_VRO_ARTICLE} . "
+          "?b schema:about ?item ; schema:isPartOf <https://et.wikipedia.org/> ; schema:name ?value . }",
+    "en": f"SELECT ?item ?value WHERE {{ {_HAS_VRO_ARTICLE} . "
+          "?b schema:about ?item ; schema:isPartOf <https://en.wikipedia.org/> ; schema:name ?value . }",
+    "types": f"SELECT ?item ?value WHERE {{ {_HAS_VRO_ARTICLE} . ?item p:P31/ps:P31 ?value . }}",
+}
+
 # South Estonian Wikidata SPARQL queries (5 counties: Võru, Põlva, Valga, Viljandi, Tartu)
 # Uses bounded 1-or-2-hop P131 joins instead of unbounded P131+ so queries complete in ~2-5s.
 WIKIDATA_QUERIES: dict[str, tuple[str, str, str]] = {
@@ -1715,60 +1730,75 @@ def _is_noisy_single_word(text: str, label: str) -> bool:
     return label == "PER"
 
 
-def fetch_wikidata(cache_path: Path) -> dict[str, list[dict[str, str]]]:
-    """Fetch South Estonian entities from Wikidata SPARQL and save to JSON cache."""
-    endpoint = "https://query.wikidata.org/sparql"
-    headers = {
-        "User-Agent": "south-estonian-nltk-gazetteer/1.0 (https://github.com/south-estonian-nlp/south-estonian-nltk)",
-        "Accept": "application/sparql-results+json",
-    }
-    results: dict[str, list[dict[str, str]]] = {}
-    for key, (label, category, query) in WIKIDATA_QUERIES.items():
-        print(f"Fetching Wikidata SPARQL '{key}' ({label})...", file=sys.stderr)
-        data = urllib.parse.urlencode({"query": query, "format": "json"}).encode("utf-8")
-        req = urllib.request.Request(endpoint, data=data, headers=headers, method="POST")
-        rows: list[dict[str, str]] = []
-        for attempt in range(3):
-            try:
-                with urllib.request.urlopen(req, timeout=45) as resp:
-                    payload = json.loads(resp.read().decode("utf-8"))
-                for b in payload.get("results", {}).get("bindings", []):
-                    qid = b.get("item", {}).get("value", "").rsplit("/", 1)[-1]
-                    vro = b.get("vroLabel", {}).get("value", "")
-                    et = b.get("etLabel", {}).get("value", "")
-                    en = b.get("enLabel", {}).get("value", "")
-                    rows.append({
-                        "qid": qid,
-                        "vro": vro,
-                        "et": et,
-                        "en": en,
-                        "label": label,
-                        "category": category,
-                    })
-                break
-            except Exception as exc:  # noqa: BLE001 - retry any fetch failure
-                print(f"  Attempt {attempt + 1} failed for {key}: {exc}", file=sys.stderr)
-                time.sleep(2 * (attempt + 1))
-        print(f"  -> {len(rows)} raw rows for '{key}'", file=sys.stderr)
-        results[key] = rows
-        time.sleep(1.0)
+def _sparql(query: str, name: str) -> list[dict[str, str]]:
+    """Run one query and return its rows; the item comes back as a bare Q-number."""
+    request = urllib.request.Request(
+        "https://query.wikidata.org/sparql",
+        data=urllib.parse.urlencode({"query": query, "format": "json"}).encode("utf-8"),
+        headers={"User-Agent": USER_AGENT, "Accept": "application/sparql-results+json"},
+        method="POST",
+    )
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(request, timeout=90) as resp:
+                bindings = json.loads(resp.read().decode("utf-8"))["results"]["bindings"]
+            rows = [{key: cell["value"] for key, cell in row.items()} for row in bindings]
+            for row in rows:
+                row["item"] = row["item"].rsplit("/", 1)[-1]
+            print(f"  -> {len(rows)} rows for '{name}'", file=sys.stderr)
+            return rows
+        except Exception as exc:  # noqa: BLE001 - retry any fetch failure
+            print(f"  Attempt {attempt + 1} failed for {name}: {exc}", file=sys.stderr)
+            time.sleep(2 * (attempt + 1))
+    raise SystemExit(f"Could not fetch '{name}' from Wikidata.")
 
+
+def fetch_wikidata(cache_path: Path) -> None:
+    """Fetch every source from Wikidata and save the answers."""
+    found: dict[str, dict[str, list[str]]] = {}
+    for key, query in VROWIKI_QUERIES.items():
+        for row in _sparql(query, f"vrowiki {key}"):
+            found.setdefault(row["item"], {}).setdefault(key, []).append(row["value"].rsplit("/entity/", 1)[-1])
+        time.sleep(1.0)
+    results: dict[str, list[dict[str, Any]]] = {
+        "vrowiki": [
+            {
+                "qid": qid,
+                "vro_title": values["vro"][0],
+                "et_title": values.get("et", [""])[0],
+                "en_title": values.get("en", [""])[0],
+                "p31_ids": sorted(values.get("types", []), key=lambda q: int(q[1:])),
+            }
+            for qid, values in found.items()
+        ]
+    }
+    for key, (label, category, query) in WIKIDATA_QUERIES.items():
+        time.sleep(1.0)
+        results[key] = [
+            {
+                "qid": row["item"],
+                "vro": row.get("vroLabel", ""),
+                "et": row.get("etLabel", ""),
+                "en": row.get("enLabel", ""),
+                "label": label,
+                "category": category,
+            }
+            for row in _sparql(query, key)
+        ]
+    for rows in results.values():
+        rows.sort(key=lambda row: (int(row["qid"][1:]), json.dumps(row, ensure_ascii=False)))
     cache_path.parent.mkdir(parents=True, exist_ok=True)
     cache_path.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"Saved Wikidata cache to {cache_path}", file=sys.stderr)
-    return results
 
 
-def extract_vrowiki(vrowiki_path: Path) -> tuple[list[dict[str, Any]], set[str], set[str]]:
-    """Extract LOC/ORG/PER entries and Q5 given/surnames from vrowiki_sitelinks.json."""
-    raw = json.loads(vrowiki_path.read_text(encoding="utf-8"))
+def extract_vrowiki(raw: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], set[str], set[str]]:
+    """Extract LOC/ORG/PER entries and given names and surnames of people (Q5)."""
     entries: list[dict[str, Any]] = []
     q5_given: set[str] = set()
     q5_surnames: set[str] = set()
 
     for item in raw:
-        if item.get("is_disambig"):
-            continue
         p31_ids = item.get("p31_ids") or []
         if not p31_ids:
             continue
@@ -1849,18 +1879,15 @@ def extract_vrowiki(vrowiki_path: Path) -> tuple[list[dict[str, Any]], set[str],
             "aliases": aliases,
             "lang": "vro" if vro else "shared",
             "category": category,
-            "source": "vrowiki",
+            "source": "wikidata:vrowiki",
             "qid": item.get("qid", ""),
         })
 
     return entries, q5_given, q5_surnames
 
 
-def extract_wikidata_cache(cache_path: Path) -> list[dict[str, Any]]:
-    """Convert cached Wikidata SPARQL JSON into gazetteer records."""
-    if not cache_path.exists():
-        return []
-    raw = json.loads(cache_path.read_text(encoding="utf-8"))
+def extract_wikidata(raw: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
+    """Convert the answers to ``WIKIDATA_QUERIES`` into gazetteer records."""
     entries: list[dict[str, Any]] = []
     for key, rows in raw.items():
         for row in rows:
@@ -1952,24 +1979,12 @@ def deduplicate_entries(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return ordered
 
 
-def build_all(vrowiki_path: Path, wikidata_cache: Path | None) -> None:
+def build_all(cache_path: Path) -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-
-    all_entries: list[dict[str, Any]] = []
-    q5_given: set[str] = set()
-    q5_surnames: set[str] = set()
-
-    if vrowiki_path.exists():
-        vro_entries, q5_given, q5_surnames = extract_vrowiki(vrowiki_path)
-        all_entries.extend(vro_entries)
-        print(f"Võro Wiki extracted: {len(vro_entries)} raw entries, {len(q5_given)} given, {len(q5_surnames)} surnames")
-    else:
-        print(f"WARNING: Võro Wiki file not found at {vrowiki_path}", file=sys.stderr)
-
-    if wikidata_cache is not None and wikidata_cache.exists():
-        wd_entries = extract_wikidata_cache(wikidata_cache)
-        all_entries.extend(wd_entries)
-        print(f"Wikidata cache extracted: {len(wd_entries)} raw entries")
+    raw = json.loads(cache_path.read_text(encoding="utf-8"))
+    all_entries, q5_given, q5_surnames = extract_vrowiki(raw.pop("vrowiki"))
+    print(f"Võro Wikipedia items: {len(all_entries)} entries, {len(q5_given)} given names, {len(q5_surnames)} surnames")
+    all_entries += extract_wikidata(raw)
 
     deduped = deduplicate_entries(all_entries)
 
@@ -2030,20 +2045,12 @@ def build_all(vrowiki_path: Path, wikidata_cache: Path | None) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Build South Estonian NER gazetteer and name database.")
-    parser.add_argument("--vrowiki", type=Path, default=DEFAULT_VROWIKI, help="Path to vrowiki_sitelinks.json")
-    parser.add_argument("--wikidata-cache", type=Path, default=None, help="Path to Wikidata SPARQL cache JSON")
-    parser.add_argument("--fetch-only", action="store_true", help="Only fetch Wikidata SPARQL into --wikidata-cache")
-    parser.add_argument("--fetch", action="store_true", help="Fetch Wikidata SPARQL before building")
+    parser.add_argument("--wikidata-cache", type=Path, required=True, help="JSON file with the saved Wikidata answers")
+    parser.add_argument("--fetch", action="store_true", help="fetch from Wikidata into --wikidata-cache first")
     args = parser.parse_args()
-
-    if args.fetch_only or args.fetch:
-        if args.wikidata_cache is None:
-            parser.error("--wikidata-cache is required with --fetch or --fetch-only")
+    if args.fetch:
         fetch_wikidata(args.wikidata_cache)
-        if args.fetch_only:
-            return
-
-    build_all(args.vrowiki, args.wikidata_cache)
+    build_all(args.wikidata_cache)
 
 
 if __name__ == "__main__":

@@ -81,6 +81,8 @@ lexical_diversity(text)
 
 Sentiment counts words from a small word list. The score grows with the length of the text, so compare only texts of similar length.
 
+`readability` gives the LIX score: average sentence length plus the percentage of words longer than six letters. LIX was made for Swedish, so use it to compare South Estonian texts with each other and not as an absolute level.
+
 ## Counting
 
 ```python

@@ -31,7 +31,7 @@ from .pipeline import Document, Entity, Pipeline, redact
 from .pos_tagger import POSTagger, pos_tag
 from .proofing import Speller
 from .sentiment import SentimentAnalyzer, analyze_sentiment
-from .similarity import dialect_similarity, edit_distance, fuzzy_match
+from .similarity import edit_distance, fuzzy_match
 from .text import (
     VARIETIES,
     Span,
@@ -66,7 +66,6 @@ __all__ = [
     "check_grammar",
     "concordance",
     "corpus",
-    "dialect_similarity",
     "download",
     "edit_distance",
     "extract_addresses",

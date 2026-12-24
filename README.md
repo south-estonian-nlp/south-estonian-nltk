@@ -58,7 +58,7 @@ se.redact("Jaan Kask, Riia 23, +372 5123 4567, jaan@example.ee")
 | Counting | `FreqDist`, `ngrams`, `bigrams`, `concordance`, `extract_collocations`, `extract_keywords` |
 | Tagging | `pos_tag`, `extract_named_entities`, `segment_clauses`, `extract_phrases`, `extract_verb_chains` |
 | Extraction | `extract_dates_and_times`, `extract_numbers`, `extract_addresses`, `extract_contacts`, `redact` |
-| Analysis | `analyze_sentiment`, `readability`, `lexical_diversity`, `split_compound`, `dialect_similarity`, `fuzzy_match` |
+| Analysis | `analyze_sentiment`, `readability`, `lexical_diversity`, `split_compound`, `fuzzy_match` |
 | Documents | `Document`, `Pipeline`, `read_conllu`, `format_conllu` |
 | Models | `Giella`, `Speller`, `check_grammar`, `find_estonian_words`, `syllabify`, `hyphenate`, `LanguageClassifier`, `SmugriTranslator` |
 | Data | `south_estonian_nltk.corpus`: corpora, word lists, dictionary, parallel texts, WordNet, treebanks |
@@ -100,7 +100,7 @@ se-nlp pipeline --ner --pos --format conllu "Mi kõnõlõ kiilt."
 
 ## Licence
 
-The code is MIT ([LICENSE](https://github.com/south-estonian-nlp/south-estonian-nltk/blob/main/LICENSE)). The bundled tagger model and name lists are CC BY-SA 4.0; their sources are in [NOTICE](https://github.com/south-estonian-nlp/south-estonian-nltk/blob/main/src/south_estonian_nltk/data/NOTICE). **The downloaded corpora and annotations are for noncommercial use**, because they include CC BY-NC-SA 4.0 material. Each download includes a `NOTICE` with credits and licences.
+The package, including the bundled tagger model and name lists, is MIT ([LICENSE](https://github.com/south-estonian-nlp/south-estonian-nltk/blob/main/LICENSE)). The sources of the model and the lists are in [NOTICE](https://github.com/south-estonian-nlp/south-estonian-nltk/blob/main/src/south_estonian_nltk/data/NOTICE). **The downloaded corpora and annotations are for noncommercial use**, because they include CC BY-NC-SA 4.0 material. Each download includes a `NOTICE` with credits and licences.
 
 ## Citation
 

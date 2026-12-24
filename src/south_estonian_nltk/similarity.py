@@ -80,17 +80,6 @@ def edit_distance(a: str, b: str, *, transposition: bool = False) -> int:
     return d[la][lb]
 
 
-def normalized_edit_similarity(a: str, b: str, *, transposition: bool = False) -> float:
-    """Return normalized edit similarity in ``[0.0, 1.0]`` (1.0 for identical strings)."""
-    if a == b:
-        return 1.0
-    max_len = max(len(a), len(b))
-    if max_len == 0:
-        return 1.0
-    dist = edit_distance(a, b, transposition=transposition)
-    return max(0.0, 1.0 - dist / max_len)
-
-
 def jaccard_similarity(a: str, b: str, *, n: int = 3) -> float:
     """Return character n-gram Jaccard similarity in ``[0.0, 1.0]``."""
     if n < 1:
@@ -149,21 +138,6 @@ def dialect_fuzzy_key(text: str, *, harmonize_vowels: bool = False) -> str:
         return ""
     tokens = norm.split()
     return " ".join(_normalize_dialect_word(tok, harmonize_vowels=harmonize_vowels) for tok in tokens)
-
-
-def dialect_similarity(a: str, b: str, *, harmonize_vowels: bool = False) -> float:
-    """Compute dialect-aware similarity in ``[0.0, 1.0]`` combining raw and dialect-key edit similarity."""
-    raw_a = unicodedata.normalize("NFC", a).strip().casefold()
-    raw_b = unicodedata.normalize("NFC", b).strip().casefold()
-    if raw_a == raw_b:
-        return 1.0
-
-    key_a = dialect_fuzzy_key(raw_a, harmonize_vowels=harmonize_vowels)
-    key_b = dialect_fuzzy_key(raw_b, harmonize_vowels=harmonize_vowels)
-
-    raw_sim = normalized_edit_similarity(raw_a, raw_b, transposition=True)
-    dialect_sim = normalized_edit_similarity(key_a, key_b, transposition=True)
-    return max(raw_sim, 0.25 * raw_sim + 0.75 * dialect_sim)
 
 
 def fuzzy_match(
