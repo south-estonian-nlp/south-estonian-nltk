@@ -5,7 +5,8 @@ import unicodedata
 from collections import Counter
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
-from typing import TypeVar
+from itertools import chain
+from typing import Any, TypeVar
 
 T = TypeVar("T")
 
@@ -147,28 +148,35 @@ class FreqDist(Counter):
         return ax
 
 
-def ngrams(sequence: Iterable[T], n: int) -> Iterator[tuple[T, ...]]:
-    """Yield contiguous n-grams from `sequence`."""
+def ngrams(
+    sequence: Iterable[T],
+    n: int,
+    pad_left: bool = False,
+    pad_right: bool = False,
+    left_pad_symbol: Any = None,
+    right_pad_symbol: Any = None,
+) -> Iterator[tuple[Any, ...]]:
+    """Yield contiguous n-grams from `sequence`, optionally padded at the ends as in NLTK."""
     if n < 1:
         raise ValueError("n must be >= 1.")
-    buf: list[T] = []
-    for item in sequence:
+    left = [left_pad_symbol] * (n - 1) if pad_left else []
+    right = [right_pad_symbol] * (n - 1) if pad_right else []
+    buf: list[Any] = []
+    for item in chain(left, sequence, right):
         buf.append(item)
         if len(buf) == n:
             yield tuple(buf)
             buf.pop(0)
 
 
-def bigrams(sequence: Iterable[T]) -> Iterator[tuple[T, T]]:
-    """Yield contiguous 2-grams (NLTK-style) from `sequence`."""
-    for gram in ngrams(sequence, 2):
-        yield (gram[0], gram[1])
+def bigrams(sequence: Iterable[T], **kwargs: Any) -> Iterator[tuple[Any, ...]]:
+    """Yield contiguous 2-grams. Takes the padding options of `ngrams`."""
+    return ngrams(sequence, 2, **kwargs)
 
 
-def trigrams(sequence: Iterable[T]) -> Iterator[tuple[T, T, T]]:
-    """Yield contiguous 3-grams (NLTK-style) from `sequence`."""
-    for gram in ngrams(sequence, 3):
-        yield (gram[0], gram[1], gram[2])
+def trigrams(sequence: Iterable[T], **kwargs: Any) -> Iterator[tuple[Any, ...]]:
+    """Yield contiguous 3-grams. Takes the padding options of `ngrams`."""
+    return ngrams(sequence, 3, **kwargs)
 
 
 @dataclass(frozen=True, slots=True)

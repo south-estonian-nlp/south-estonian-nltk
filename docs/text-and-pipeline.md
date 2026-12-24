@@ -93,6 +93,7 @@ fd.max()
 fd.tabulate(3)      # fd.plot() needs matplotlib
 list(bigrams(words))
 list(ngrams(words, 3))
+list(bigrams(words, pad_left=True, left_pad_symbol="<s>"))   # padding as in NLTK
 for hit in concordance(["Võro kiil om illos."], "kiil"):
     print(hit.left, hit.match, hit.right)
 ```

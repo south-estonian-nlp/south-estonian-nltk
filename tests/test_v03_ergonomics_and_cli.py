@@ -40,6 +40,12 @@ class TestNLTKErgonomicsAndSignatures(unittest.TestCase):
         self.assertEqual(word_tokenize("Mi kõnõlõ kiilt."), ["Mi", "kõnõlõ", "kiilt", "."])
         self.assertEqual(word_tokenize("Mi kõnõlõ kiilt.", include_punctuation=False), ["Mi", "kõnõlõ", "kiilt"])
 
+    def test_ngram_padding(self) -> None:
+        pad = {"pad_left": True, "pad_right": True, "left_pad_symbol": "<s>", "right_pad_symbol": "</s>"}
+        self.assertEqual(list(bigrams(["mi", "om"], **pad)), [("<s>", "mi"), ("mi", "om"), ("om", "</s>")])
+        self.assertEqual(list(trigrams(["mi"], **pad)), [("<s>", "<s>", "mi"), ("<s>", "mi", "</s>"), ("mi", "</s>", "</s>")])
+        self.assertEqual(list(bigrams(["mi"], pad_left=True)), [(None, "mi")])
+
     def test_bigrams_and_trigrams(self) -> None:
         toks = ["mi", "kõnõlõ", "võro", "kiilt"]
         self.assertEqual(list(bigrams(toks)), [("mi", "kõnõlõ"), ("kõnõlõ", "võro"), ("võro", "kiilt")])
