@@ -12,15 +12,13 @@ from ..text import variety
 class UDCorpusReader:
     """NLTK-style reader for South Estonian Universal Dependencies CoNLL-U treebanks."""
 
-    def __init__(self, path: str | Path | None = None, *, workspace: str | Path | None = None,
+    def __init__(self, path: str | Path | None = None, *,
                  token: str | None = None, repo_id: str | None = None,
-                 scope: str | None = None, auto_download: bool = True,
+                 auto_download: bool = True,
                  resource: str = "ud"):
         self._explicit_path = Path(path).expanduser() if path is not None else None
-        self._workspace = workspace
         self._token = token
         self._repo_id = repo_id
-        self._scope = scope
         self._auto_download = auto_download
         self._resource = resource
         self._root: Path | None = None
@@ -31,10 +29,8 @@ class UDCorpusReader:
             self._root = resolve_resource(
                 self._resource,
                 path=self._explicit_path,
-                workspace=self._workspace,
                 token=self._token,
                 repo_id=self._repo_id,
-                scope=self._scope,
                 auto_download=self._auto_download,
             )
         return self._root

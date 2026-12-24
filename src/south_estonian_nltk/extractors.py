@@ -86,11 +86,14 @@ _WEEKDAY_RE = re.compile(rf"\b(?P<wd>{_WEEKDAY_ALT}){_CASE_ENDINGS}\b", re.IGNOR
 _REL_DATE_RE = re.compile(rf"(?<!\w)(?P<rel>{_REL_ALT})(?!\w)", re.IGNORECASE | re.UNICODE)
 
 # Numbers & quantities
+_UNIT = (
+    r"(?:[%€$]|(?:EUR|EEK|km|m|cm|mm|kg|g|t|l|ml|ha|kilo|grammi|liitrit|miitrit|meetrit|kilomiitrit|kilomeetrit"
+    r"|protsenti|senti|aastat|aastakka|krooni|eurot|tundi|tunni|minutit|päävä|päiva|päeva)\b)"
+)
 _QUANTITY_RE = re.compile(
     # Thousands may be grouped with spaces: "1 000 eurot".
     r"(?<![\w.,])(?P<num>(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+)(?:[.,]\d+)?)\s*"
-    r"(?P<unit>[%€$]|(?:EUR|EEK|km|m|cm|mm|kg|g|t|l|ml|ha|kilo|grammi|liitrit|miitrit|meetrit|kilomiitrit|kilomeetrit"
-    r"|protsenti|senti|aastat|aastakka|krooni|eurot|tundi|tunni|minutit|päävä|päiva|päeva)\b)",
+    rf"(?P<unit>{_UNIT})",
     re.IGNORECASE | re.UNICODE,
 )
 _ORDINAL_RE = re.compile(r"\b(?P<num>\d+)\.(?=\s+[^\W\d_])", re.UNICODE)
@@ -171,12 +174,17 @@ _ADDRESS_AT_RE = re.compile(
 )
 
 _PHONE_RE = re.compile(
-    r"(?<![\w+])(?:\+\d{1,3}(?:[ \-]?\(?\d\)?){6,12}"   # international
+    r"(?<![\w+])(?<!\d[.,])(?:(?:\+|00)\d{1,3}(?:[ \-]?\(?\d\)?){6,12}"   # international
     r"|[3-8]\d{2,3}[ \-]\d{3,4}"                        # 5123 4567, 783 1234
     r"|5\d[ \-]\d{3}[ \-]\d{3}"                         # 53 123 456
-    r"|(?:(?<=tel )|(?<=tel\. )|(?<=telefon )|(?<=mobiil ))\d{7,8})(?!\w)",
+    r"|5\d(?:[ \-]\d\d){3}"                             # 53 12 34 56
+    # A mobile number in one piece, unless it is an amount.
+    rf"|(?:5\d{{6,7}}|8[1-4]\d{{6}})(?![.,]\d|\s*{_UNIT})"
+    r"|(?:(?<=tel )|(?<=tel\. )|(?<=tel: )|(?<=telefon )|(?<=telefon: )|(?<=mobiil )|(?<=mobiil: ))\d{7,8})(?!\w)",
     re.IGNORECASE,
 )
+# An Estonian IBAN has a fixed form; others are told from ordinary text by their checksum.
+_IBAN_RE = re.compile(r"(?<!\w)(?:EE\d\d(?: ?\d{4}){4}(?!\w)|[A-Z]{2}\d\d(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?(?!\w))")
 # Estonian personal identification code: century/sex, birth date, serial number.
 _ID_CODE_RE = re.compile(r"(?<!\d)[1-8]\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\d{4}(?!\d)")
 
@@ -298,9 +306,25 @@ def extract_dates_and_times(
     return _dedup_spans(found)
 
 
+def _iban_spans(text: str) -> list[Span]:
+    spans = []
+    for m in _IBAN_RE.finditer(text):
+        # A word or number after the IBAN can look like one more group, so try shorter ends too.
+        ends = [m.end(), *(i for i in range(m.end() - 1, m.start() + 14, -1) if text[i] == " ")]
+        for end in ends:
+            code = text[m.start():end].replace(" ", "")
+            if (code[:2] == "EE" and len(code) == 20 and code[2:].isdigit()) or (
+                len(code) >= 15 and int("".join(str(int(c, 36)) for c in code[4:] + code[:4])) % 97 == 1
+            ):
+                spans.append(Span(m.start(), end))
+                break
+    return spans
+
+
 def extract_contacts(text: str) -> list[Entity]:
-    """Find e-mail addresses, phone numbers and Estonian personal identification codes."""
+    """Find e-mail addresses, phone numbers, bank accounts (IBAN) and Estonian personal identification codes."""
     found = [Entity("EMAIL", t.span, t.text) for t in span_tokenize(text) if t.kind == "email"]
+    found += [Entity("IBAN", s, s.extract(text)) for s in _iban_spans(text)]
     for label, pattern in (("ID_CODE", _ID_CODE_RE), ("PHONE", _PHONE_RE)):
         found += [Entity(label, Span(*m.span()), m.group()) for m in pattern.finditer(text)]
     return _dedup_spans(found)

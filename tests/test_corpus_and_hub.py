@@ -414,7 +414,7 @@ class HubAuthAndNLPTests(unittest.TestCase):
         self.assertIn("parallel-mt", list_resources())
         self.assertIn("parallel-quality", list_resources())
         self.assertIn("giella", list_resources())
-        self.assertEqual(list_resources()["corpora"].repo_for_scope("public"), DEFAULT_DATA_REPO)
+        self.assertEqual(list_resources()["corpora"].default_repo, DEFAULT_DATA_REPO)
         with patch.dict(os.environ, {"HF_TOKEN": "hf_env_test"}, clear=False):
             self.assertEqual(hf_token(), "hf_env_test")
             self.assertEqual(hf_token("hf_explicit"), "hf_explicit")

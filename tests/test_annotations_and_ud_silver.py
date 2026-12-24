@@ -69,7 +69,7 @@ class TestAnnotationsAndUdSilver(unittest.TestCase):
                 elif row["task"] != "topic_kw":
                     self.assertEqual(new.input, old.input)
 
-    def test_hub_resource_registration_and_scopes(self) -> None:
+    def test_hub_resource_registration_and_repos(self) -> None:
         self.assertIn("annotations", RESOURCES)
         self.assertIn("ud-silver", RESOURCES)
 
@@ -77,13 +77,13 @@ class TestAnnotationsAndUdSilver(unittest.TestCase):
         ud_spec = RESOURCES["ud-silver"]
         self.assertEqual(ann_spec.tier, "extended")
         self.assertEqual(ud_spec.tier, "extended")
-        self.assertEqual(ann_spec.repo_for_scope("public"), DEFAULT_ANNOTATIONS_REPO)
-        self.assertEqual(ud_spec.repo_for_scope("public"), DEFAULT_ANNOTATIONS_REPO)
+        self.assertEqual(ann_spec.default_repo, DEFAULT_ANNOTATIONS_REPO)
+        self.assertEqual(ud_spec.default_repo, DEFAULT_ANNOTATIONS_REPO)
 
         old_pub = os.environ.get("SE_HF_ANNOTATIONS_REPO")
         try:
             os.environ["SE_HF_ANNOTATIONS_REPO"] = "org/custom-ann"
-            self.assertEqual(ann_spec.repo_for_scope("public"), "org/custom-ann")
+            self.assertEqual(ann_spec.default_repo, "org/custom-ann")
         finally:
             if old_pub is None:
                 os.environ.pop("SE_HF_ANNOTATIONS_REPO", None)

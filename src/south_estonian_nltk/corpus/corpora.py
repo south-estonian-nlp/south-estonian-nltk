@@ -85,7 +85,6 @@ class SourceMeta:
     kind: str | None = None
     license: str | None = None
     url: str | None = None
-    scope: str | None = None
     meta: Mapping[str, Any] = field(default_factory=dict)
 
 
@@ -219,14 +218,12 @@ def _env_sqlite_db() -> Path | None:
 class _MetaStore:
     """Lazy loader for shared `meta/sources.json` and `meta/documents/{lang}.jsonl.gz`."""
 
-    def __init__(self, *, explicit_root: Path | None = None, workspace: str | Path | None = None,
+    def __init__(self, *, explicit_root: Path | None = None,
                  token: str | None = None, repo_id: str | None = None,
-                 scope: str | None = None, auto_download: bool = False):
+                 auto_download: bool = False):
         self._explicit_root = explicit_root
-        self._workspace = workspace
         self._token = token
         self._repo_id = repo_id
-        self._scope = scope
         self._auto_download = auto_download
         self._sources: dict[str, SourceMeta] | None = None
         self._docs: dict[str, dict[str, DocMeta]] = {}
@@ -244,11 +241,9 @@ class _MetaStore:
         try:
             return resolve_resource(
                 "meta",
-                workspace=self._workspace,
                 filename=filename,
                 token=self._token,
                 repo_id=self._repo_id,
-                scope=self._scope,
                 auto_download=self._auto_download,
             )
         except ResourceUnavailable:
@@ -279,7 +274,6 @@ class _MetaStore:
                     kind=info.get("kind"),
                     license=info.get("license"),
                     url=info.get("url"),
-                    scope=info.get("scope"),
                     meta=extra,
                 )
         self._sources = result
@@ -443,21 +437,17 @@ def _matches_extra_meta(doc: DocMeta | None, meta: Mapping[str, Any] | None) -> 
 class TextCorpusReader:
     """NLTK-style reader for South Estonian corpora split cleanly by level and variety."""
 
-    def __init__(self, path: str | Path | None = None, *, workspace: str | Path | None = None,
+    def __init__(self, path: str | Path | None = None, *,
                  token: str | None = None, repo_id: str | None = None,
-                 scope: str | None = None, auto_download: bool = True):
+                 auto_download: bool = True):
         self._explicit_path = Path(path).expanduser() if path is not None else None
-        self._workspace = workspace
         self._token = token
         self._repo_id = repo_id
-        self._scope = scope
         self._auto_download = auto_download
         self._meta = _MetaStore(
             explicit_root=self._explicit_path,
-            workspace=workspace,
             token=token,
             repo_id=repo_id,
-            scope=scope,
             auto_download=auto_download,
         )
 
@@ -475,11 +465,9 @@ class TextCorpusReader:
         try:
             return resolve_resource(
                 "corpora",
-                workspace=self._workspace,
                 filename=filename,
                 token=self._token,
                 repo_id=self._repo_id,
-                scope=self._scope,
                 auto_download=False,
             )
         except ResourceUnavailable:
@@ -489,11 +477,9 @@ class TextCorpusReader:
             if self._auto_download:
                 return resolve_resource(
                     "corpora",
-                    workspace=self._workspace,
                     filename=filename,
                     token=self._token,
                     repo_id=self._repo_id,
-                    scope=self._scope,
                     auto_download=True,
                 )
             raise
@@ -791,14 +777,12 @@ class TextCorpusReader:
 class WordBagReader:
     """NLTK-style reader for precomputed South Estonian bag-of-words / frequency wordlists."""
 
-    def __init__(self, path: str | Path | None = None, *, workspace: str | Path | None = None,
+    def __init__(self, path: str | Path | None = None, *,
                  token: str | None = None, repo_id: str | None = None,
-                 scope: str | None = None, auto_download: bool = True):
+                 auto_download: bool = True):
         self._explicit_path = Path(path).expanduser() if path is not None else None
-        self._workspace = workspace
         self._token = token
         self._repo_id = repo_id
-        self._scope = scope
         self._auto_download = auto_download
         self._index: dict[str, dict[str, WordEntry]] = {}
 
@@ -813,11 +797,9 @@ class WordBagReader:
             raise ResourceUnavailable(f"No word bag file found for {lang_code!r} in {self._explicit_path}.")
         return resolve_resource(
             "words",
-            workspace=self._workspace,
             filename=f"{lang_code}.jsonl.gz",
             token=self._token,
             repo_id=self._repo_id,
-            scope=self._scope,
             auto_download=self._auto_download,
         )
 
@@ -863,10 +845,8 @@ class WordBagReader:
             return ()
         words_dir = resolve_resource(
             "words",
-            workspace=self._workspace,
             token=self._token,
             repo_id=self._repo_id,
-            scope=self._scope,
             auto_download=self._auto_download,
         )
         found = {
@@ -907,21 +887,17 @@ class WordBagReader:
 class ParallelCorpusReader:
     """NLTK-style reader for South Estonian parallel corpora with the same level & metadata controls as `corpora`."""
 
-    def __init__(self, path: str | Path | None = None, *, workspace: str | Path | None = None,
+    def __init__(self, path: str | Path | None = None, *,
                  token: str | None = None, repo_id: str | None = None,
-                 scope: str | None = None, auto_download: bool = True):
+                 auto_download: bool = True):
         self._explicit_path = Path(path).expanduser() if path is not None else None
-        self._workspace = workspace
         self._token = token
         self._repo_id = repo_id
-        self._scope = scope
         self._auto_download = auto_download
         self._meta = _MetaStore(
             explicit_root=self._explicit_path,
-            workspace=workspace,
             token=token,
             repo_id=repo_id,
-            scope=scope,
             auto_download=auto_download,
         )
         self._engines: dict[str, EngineMeta] | None = None
@@ -944,11 +920,9 @@ class ParallelCorpusReader:
         try:
             return resolve_resource(
                 resource,
-                workspace=self._workspace,
                 filename=filename,
                 token=self._token,
                 repo_id=self._repo_id,
-                scope=self._scope,
                 auto_download=False,
             )
         except ResourceUnavailable:
@@ -960,11 +934,9 @@ class ParallelCorpusReader:
                 try:
                     return resolve_resource(
                         resource,
-                        workspace=self._workspace,
                         filename=filename,
                         token=self._token,
                         repo_id=self._repo_id,
-                        scope=self._scope,
                         auto_download=True,
                     )
                 except ResourceUnavailable:

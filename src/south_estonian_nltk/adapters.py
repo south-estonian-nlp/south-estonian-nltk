@@ -44,7 +44,7 @@ class StanzaBackend:
         try:
             import stanza
         except ImportError as exc:
-            raise ResourceUnavailable("Install south-estonian-nltk[ud] or [ner] to use Stanza.") from exc
+            raise ResourceUnavailable("Install south-estonian-nltk[ud] to use Stanza.") from exc
         settings.pop("download_method", None)
         pipeline = stanza.Pipeline(lang=model_lang, dir=str(Path(model_dir).expanduser()),
                                    processors=processors, download_method=None, **settings)

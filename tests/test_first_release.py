@@ -46,6 +46,20 @@ class Extraction(unittest.TestCase):
             self.assertNotIn(secret, out)
         self.assertIn("25 eurot", out)
 
+    def test_redact_phone_and_iban_forms(self):
+        for text, expected in {
+            "Helistä 53123456.": "Helistä [PHONE].",
+            "vai 5312345, 53 12 34 56": "vai [PHONE], [PHONE]",
+            "003725123456 / +37251234567": "[PHONE] / [PHONE]",
+            "tel: 7831234": "tel: [PHONE]",
+            "Konto EE382200221020145685.": "Konto [IBAN].",
+            "EE38 2200 2210 2014 5685 5000 eurot": "[IBAN] 5000 eurot",
+            "DE89 3704 0044 0532 0130 00 ja": "[IBAN] ja",
+            "55000000 eurot, 1905 inemist, AB12 KODO MAJA PUU": "55000000 eurot, 1905 inemist, AB12 KODO MAJA PUU",
+        }.items():
+            with self.subTest(text):
+                self.assertEqual(se.redact(text, []), expected)
+
     def test_numbers_skip_phone_digits(self):
         self.assertEqual([n.text for n in se.extract_numbers(TEXT)], ["25 eurot"])
 

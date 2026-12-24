@@ -396,7 +396,7 @@ def redact(
     lang: str = "vro",
     labels: Iterable[str] | None = None,
 ) -> str:
-    """Replace names, places, e-mails, phone numbers, ID codes and street addresses with their labels.
+    """Replace names, places, e-mails, phone numbers, IBANs, ID codes and addresses with their labels.
 
     Without ``entities`` the named entity recogniser finds names and places. Contact details and
     addresses are always looked for. ``labels`` limits what gets replaced. Recognition is rule

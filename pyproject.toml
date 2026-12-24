@@ -19,7 +19,6 @@ Repository = "https://github.com/south-estonian-nlp/south-estonian-nltk"
 [project.optional-dependencies]
 hub = ["huggingface_hub>=0.25"]
 ud = ["stanza>=1.8,<2", "torch>=2.2,<2.16"]
-ner = ["stanza>=1.8,<2", "torch>=2.2,<2.16"]
 lid = ["numpy>=1.26,<3", "huggingface_hub>=0.25"]
 mt = ["torch>=2.6", "huggingface_hub>=0.25", "transformers>=4.56,<5", "sentencepiece>=0.2", "safetensors>=0.4"]
 estnltk = ["estnltk>=1.7,<2"]

@@ -140,36 +140,30 @@ class AnnotationReader:
         self,
         path: str | Path | None = None,
         *,
-        workspace: str | Path | None = None,
         token: str | None = None,
         repo_id: str | None = None,
-        scope: str | None = None,
         auto_download: bool = True,
     ):
         self._explicit_path = Path(path).expanduser() if path is not None else None
-        self._workspace = workspace
         self._token = token
         self._repo_id = repo_id
-        self._scope = scope
         self._auto_download = auto_download
 
-    def _resolve_root(self, *, scope: str | None = None) -> Path | None:
+    def _resolve_root(self) -> Path | None:
         if self._explicit_path is not None:
             cand = self._explicit_path / "annotations"
             return cand if cand.is_dir() else self._explicit_path
         try:
             return resolve_resource(
                 "annotations",
-                workspace=self._workspace,
                 token=self._token,
                 repo_id=self._repo_id,
-                scope=scope if scope is not None else self._scope,
                 auto_download=False,
             )
         except ResourceUnavailable:
             return None
 
-    def _resolve_file(self, task: str, lang: str, *, scope: str | None = None) -> Path:
+    def _resolve_file(self, task: str, lang: str) -> Path:
         lang_code = variety(lang)
         rel = f"{task}/{lang_code}.jsonl.gz"
         if self._explicit_path is not None:
@@ -186,26 +180,24 @@ class AnnotationReader:
             )
         return resolve_resource(
             "annotations",
-            workspace=self._workspace,
             filename=rel,
             token=self._token,
             repo_id=self._repo_id,
-            scope=scope if scope is not None else self._scope,
             auto_download=self._auto_download,
         )
 
-    def tasks(self, *, scope: str | None = None) -> tuple[str, ...]:
+    def tasks(self) -> tuple[str, ...]:
         """Return available annotation tasks (discovered locally, or the canonical task list)."""
-        root = self._resolve_root(scope=scope)
+        root = self._resolve_root()
         if root is not None and root.is_dir():
             found = sorted(p.name for p in root.iterdir() if p.is_dir() and not p.name.startswith("."))
             if found:
                 return tuple(found)
         return ANNOTATION_TASKS
 
-    def langs(self, task: str | None = None, *, scope: str | None = None) -> tuple[str, ...]:
+    def langs(self, task: str | None = None) -> tuple[str, ...]:
         """Return locally available varieties for a task (or across all tasks)."""
-        root = self._resolve_root(scope=scope)
+        root = self._resolve_root()
         if root is None or not root.is_dir():
             return ()
         dirs = [root / task] if task else [p for p in root.iterdir() if p.is_dir()]
@@ -230,11 +222,10 @@ class AnnotationReader:
         min_confidence: float | None = None,
         tier: str | Iterable[str] | None = None,
         model: str | Iterable[str] | None = None,
-        scope: str | None = None,
         limit: int | None = None,
     ) -> Iterator[AnnotationRecord]:
         """Stream ``AnnotationRecord`` objects for a single task and South Estonian variety."""
-        path = self._resolve_file(task, lang, scope=scope)
+        path = self._resolve_file(task, lang)
         splits = _normalize_str_set(split)
         sources = _normalize_str_set(source)
         tiers = _normalize_str_set(tier)
@@ -288,7 +279,6 @@ class AnnotationReader:
         min_confidence: float | None = None,
         tier: str | Iterable[str] | None = None,
         model: str | Iterable[str] | None = None,
-        scope: str | None = None,
         limit: int | None = None,
     ) -> list[AnnotationRecord]:
         """Return a list of matching ``AnnotationRecord`` objects."""
@@ -301,7 +291,6 @@ class AnnotationReader:
                 min_confidence=min_confidence,
                 tier=tier,
                 model=model,
-                scope=scope,
                 limit=limit,
             )
         )

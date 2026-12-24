@@ -232,14 +232,12 @@ class Synset:
 class WordNetReader:
     """Reader for South Estonian WordNet (LE-WordNet WN-LMF XML)."""
 
-    def __init__(self, path: str | Path | None = None, *, workspace: str | Path | None = None,
+    def __init__(self, path: str | Path | None = None, *,
                  token: str | None = None, repo_id: str | None = None,
-                 scope: str | None = None, auto_download: bool = True):
+                 auto_download: bool = True):
         self._explicit_path = Path(path).expanduser() if path is not None else None
-        self._workspace = workspace
         self._token = token
         self._repo_id = repo_id
-        self._scope = scope
         self._auto_download = auto_download
         self._loaded = False
         self._path: Path | None = None
@@ -264,10 +262,8 @@ class WordNetReader:
         resolved = resolve_resource(
             "wordnet",
             path=self._explicit_path,
-            workspace=self._workspace,
             token=self._token,
             repo_id=self._repo_id,
-            scope=self._scope,
             auto_download=self._auto_download,
         )
         self._path = resolved

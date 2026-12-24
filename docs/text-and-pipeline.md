@@ -56,7 +56,7 @@ text = "Jaan Kask ost' 3. märdsil Riia 23 man 2 kilo leibä 5 eurot. Telefon +3
 extract_numbers(text)            # amounts, ordinals and number words, with their values
 extract_dates_and_times(text)
 extract_addresses(text)          # include_places=True adds towns, villages and parishes
-extract_contacts(text)           # e-mails, phone numbers, Estonian ID codes
+extract_contacts(text)           # e-mails, phone numbers, IBANs, Estonian ID codes
 redact(text)                     # names, places, addresses and contacts
 redact(text, labels=["PHONE"])
 ```

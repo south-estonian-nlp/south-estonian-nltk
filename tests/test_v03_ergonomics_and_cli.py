@@ -85,12 +85,13 @@ class TestNLTKErgonomicsAndSignatures(unittest.TestCase):
 
 
 class TestContractAndHubFixes(unittest.TestCase):
-    def test_resolve_resource_uses_workspace_and_respects_se_offline(self) -> None:
+    def test_resolve_resource_uses_data_dir_and_respects_se_offline(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             ws = Path(tmp)
             wn = ws / "lewn-public.xml.xz"
             wn.write_text("<LexicalResource/>", encoding="utf-8")
-            resolved = resolve_resource("wordnet", workspace=ws, auto_download=False)
+            with patch.dict(os.environ, {"SE_DATA_DIR": tmp}, clear=False):
+                resolved = resolve_resource("wordnet", auto_download=False)
             self.assertEqual(resolved, wn)
 
         with tempfile.TemporaryDirectory() as empty_cache, \

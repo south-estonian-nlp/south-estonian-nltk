@@ -166,7 +166,6 @@ def main(argv: list[str] | None = None):
 
     dl_cmd = commands.add_parser("download", help="Download a corpus or model resource from Hugging Face Hub")
     dl_cmd.add_argument("resource", choices=tuple(sorted(list_resources())) + ("core", "list"))
-    dl_cmd.add_argument("--scope", choices=("public",))
     dl_cmd.add_argument("--repo-id")
     dl_cmd.add_argument("--token")
     dl_cmd.add_argument("--force", action="store_true")
@@ -249,7 +248,6 @@ def main(argv: list[str] | None = None):
                     args.resource,
                     token=args.token,
                     repo_id=args.repo_id,
-                    scope=args.scope,
                     force=args.force,
                 )
                 if isinstance(downloaded, dict):

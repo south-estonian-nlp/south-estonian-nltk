@@ -65,13 +65,6 @@ class ResourceSpec:
         """Path of this resource, or of one file in it, inside its repo."""
         return "/".join(part for part in (self.hf_path, (filename or "").lstrip("/")) if part)
 
-    def repo_for_scope(self, scope: str | None = None) -> str:
-        if self.repo_type != "dataset":
-            return self.default_repo
-        if scope in (None, "public"):
-            return self.default_repo
-        raise ValueError(f"Unknown scope {scope!r}. Use 'public' or pass an explicit repo_id.")
-
 
 RESOURCES: dict[str, ResourceSpec] = {
     "meta": ResourceSpec(
@@ -339,7 +332,7 @@ def _show_terms(repo_id: str, *, token: str | None, revision: str) -> None:
 
 
 def download(resource: str, *, filename: str | None = None, token: str | None = None,
-             repo_id: str | None = None, scope: str | None = None,
+             repo_id: str | None = None,
              revision: str = "main", force: bool = False) -> Path | dict[str, Path]:
     """Download a registered corpus or model resource from Hugging Face Hub.
 
@@ -349,7 +342,7 @@ def download(resource: str, *, filename: str | None = None, token: str | None = 
     and falls back to stdlib HTTPS with Bearer token authentication for single files.
     """
     try:
-        path = _download(resource, filename=filename, token=token, repo_id=repo_id, scope=scope,
+        path = _download(resource, filename=filename, token=token, repo_id=repo_id,
                          revision=revision, force=force)
     except ResourceUnavailable as exc:
         missing = "404" in str(exc) or "not found" in str(exc)
@@ -357,25 +350,25 @@ def download(resource: str, *, filename: str | None = None, token: str | None = 
             raise ResourceUnavailable(f"{PUBLISHED[resource]} ({filename} does not exist.)") from exc
         raise
     if resource != "core":  # each part of "core" comes through here itself
-        _show_terms(repo_id or RESOURCES[resource].repo_for_scope(scope), token=hf_token(token), revision=revision)
+        _show_terms(repo_id or RESOURCES[resource].default_repo, token=hf_token(token), revision=revision)
     return path
 
 
 def _download(resource: str, *, filename: str | None = None, token: str | None = None,
-             repo_id: str | None = None, scope: str | None = None,
+             repo_id: str | None = None,
              revision: str = "main", force: bool = False) -> Path | dict[str, Path]:
     if resource == "core":
         if filename is not None:
             raise ValueError("Cannot pass filename when downloading the 'core' meta-pack.")
         return {
-            name: download(name, token=token, repo_id=repo_id, scope=scope, revision=revision, force=force)
+            name: download(name, token=token, repo_id=repo_id, revision=revision, force=force)
             for name in CORE_RESOURCES
         }
     if resource not in RESOURCES:
         available = ", ".join(["core", *sorted(RESOURCES)])
         raise ValueError(f"Unknown resource {resource!r}. Choose from: {available}.")
     spec = RESOURCES[resource]
-    target_repo = repo_id or spec.repo_for_scope(scope)
+    target_repo = repo_id or spec.default_repo
     resolved_token = hf_token(token)
     subpath = spec.subpath(filename)
     downloading_dir = spec.is_dir and filename is None
@@ -442,9 +435,9 @@ def _path_has_content(path: Path) -> bool:
 
 
 def resolve_resource(resource: str, *, path: str | Path | None = None,
-                     workspace: str | Path | None = None, filename: str | None = None,
+                     filename: str | None = None,
                      token: str | None = None, repo_id: str | None = None,
-                     scope: str | None = None, auto_download: bool = False) -> Path:
+                     auto_download: bool = False) -> Path:
     """Resolve a resource from explicit path -> SE_DATA_DIR -> local cache -> optional HF download."""
     if path is not None:
         explicit = Path(path).expanduser()
@@ -458,16 +451,11 @@ def resolve_resource(resource: str, *, path: str | Path | None = None,
     spec = RESOURCES[resource]
 
     subpath = spec.subpath(filename)
-    if workspace is not None and subpath:
-        ws_candidate = Path(workspace).expanduser() / subpath
-        if _path_has_content(ws_candidate):
-            return ws_candidate
-
     local_data = _local_data_candidate(spec, filename=filename)
     if local_data is not None and _path_has_content(local_data):
         return local_data
 
-    target_repo = repo_id or spec.repo_for_scope(scope)
+    target_repo = repo_id or spec.default_repo
     cached = cache_dir() / spec.repo_type / target_repo.replace("/", "--") / subpath
     if _path_has_content(cached):
         return cached
@@ -518,7 +506,7 @@ def resolve_resource(resource: str, *, path: str | Path | None = None,
 
     offline = os.environ.get("SE_OFFLINE", "").strip().lower() in {"1", "true", "yes"}
     if auto_download and not offline:
-        result = download(resource, filename=filename, token=token, repo_id=target_repo, scope=scope)
+        result = download(resource, filename=filename, token=token, repo_id=target_repo)
         assert isinstance(result, Path)
         return result
 
