@@ -4,10 +4,10 @@ Analysis, generation, hyphenation and spellchecking use GiellaLT finite-state mo
 
 ## Setup
 
-1. Install the HFST tools: `hfst-optimized-lookup`, and `hfst-ospell` for spelling. On Debian and Ubuntu: `apt install hfst hfst-ospell`.
-2. Get the models: `Giella.from_hub()` downloads them, or point `SE_GIELLA_ROOT` at a local folder.
+1. Get the models: `Giella.from_hub()` or `Speller.from_hub()` downloads them, or point `SE_GIELLA_ROOT` at a local folder.
+2. For everything except spelling, install the HFST tools for `hfst-optimized-lookup`. On Debian and Ubuntu: `apt install hfst`. If it is not on your `PATH`, set `SE_HFST_LOOKUP`.
 
-If the programs are not on your `PATH`, set `SE_HFST_LOOKUP` and `SE_PROOF_OSPELL`.
+Spelling needs no other programs.
 
 ## Analysis and generation
 
