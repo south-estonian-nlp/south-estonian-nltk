@@ -61,7 +61,7 @@ redact(text)                     # names, places, addresses and contacts
 redact(text, labels=["PHONE"])
 ```
 
-`extract_numbers` is for reading values out of text. It skips digits that belong to phone numbers, ID codes or dates. Redaction is rule based and can miss things.
+`extract_numbers` is for reading values out of text. It skips digits that belong to phone numbers, ID codes or dates. Redaction is rule based and can miss things. An address without a street word, such as `Riia 23`, is found only before punctuation or before the word `man` or `manu` ("at").
 
 ## Verb chains
 

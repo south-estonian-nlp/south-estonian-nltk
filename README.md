@@ -6,8 +6,6 @@
   <img src="https://raw.githubusercontent.com/south-estonian-nlp/south-estonian-nltk/main/assets/banner-dark.svg" alt="South Estonian NLTK — title above a woven South Estonian kirivöö belt" width="100%" />
 </picture>
 
-A Python NLP toolkit for Võro, Seto, Mulgi, Tartu, Leivu, Lutsi, Kraasna<br />and Old South Estonian. Works offline, with no dependencies.
-
 <p>
   <a href="https://github.com/south-estonian-nlp/south-estonian-nltk/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/south-estonian-nlp/south-estonian-nltk/ci.yml?branch=main&style=flat-square&label=CI&labelColor=18181B" alt="CI" /></a>
   <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/python-3.11%2B-FAF8F4?style=flat-square&labelColor=18181B" alt="Python 3.11+" /></a>
@@ -18,7 +16,7 @@ A Python NLP toolkit for Võro, Seto, Mulgi, Tartu, Leivu, Lutsi, Kraasna<br />a
 
 </div>
 
-Tokenising, tagging, named entities, extraction, sentiment and corpus readers for South Estonian, used like NLTK and EstNLTK. The base install needs only Python.
+Tokenising, tagging, named entities, extraction, sentiment and corpus readers for Võro, Seto, Mulgi, Tartu, Leivu, Lutsi and Kraasna.
 
 This is an independent project, not affiliated with NLTK or EstNLTK.
 
@@ -65,7 +63,7 @@ se.redact("Jaan Kask, Riia 23, +372 5123 4567, jaan@example.ee")
 | Models | `Giella`, `Speller`, `check_grammar`, `find_estonian_words`, `syllabify`, `hyphenate`, `LanguageClassifier`, `SmugriTranslator` |
 | Data | `south_estonian_nltk.corpus`: corpora, word lists, dictionary, parallel texts, WordNet, treebanks |
 
-The tagger, entity, clause and sentiment tools are small rule-based or statistical tools. Check their output before you rely on it. Addresses without a street word, such as `Riia 23`, are found only when punctuation or `man` marks where they end. The part-of-speech tagger agrees with the machine-made silver treebanks on about 92% of Võro, 90% of Seto and 86–90% of Mulgi tokens.
+The tagger, entity, clause and sentiment tools are small rule-based or statistical tools. Check their output before you rely on it. The part-of-speech tagger agrees with the machine-made silver treebanks on about 92% of Võro, 90% of Seto and 86–90% of Mulgi tokens.
 
 ## What each variety has
 
@@ -78,20 +76,8 @@ The tagger, entity, clause and sentiment tools are small rule-based or statistic
 | `leivu` | | | | | ✓ | ✓ |
 | `lutsi` | | | | | ✓ | ✓ |
 | `kraasna` | | | | | | ✓ |
-| `old_south_estonian` | | | | | | |
 
-The text tools accept all eight codes and the common aliases (`võro`, `setu`, `mulk`).
-
-## Coming from NLTK or EstNLTK
-
-| You know | Here |
-| :--- | :--- |
-| `nltk.word_tokenize`, `sent_tokenize`, `pos_tag`, `FreqDist` | the same names; tags are Universal Dependencies UPOS |
-| `nltk.corpus.stopwords.words(...)`, `wordnet.synsets(...)` | `south_estonian_nltk.corpus`, with a variety code; WordNet definitions are methods: `synset.definition("en")` |
-| `Text(s).tag_layer(...)`, `text["words"].text` | `Document.from_text(s).tag_layer(...)`, `doc["words"].text` |
-| lemmas and morphology | `Giella`, or `tag_layer("morph_analysis")`, with GiellaLT models |
-
-To add South Estonian layers to real EstNLTK `Text` objects, see [adapters](https://github.com/south-estonian-nlp/south-estonian-nltk/blob/main/docs/adapters-and-cli.md#estnltk).
+The text tools accept all of these codes and their aliases (`võro`, `setu`, `mulk`).
 
 ## Command line
 
@@ -109,7 +95,7 @@ se-nlp pipeline --ner --pos --format conllu "Mi kõnõlõ kiilt."
 - [Morphology and spelling](https://github.com/south-estonian-nlp/south-estonian-nltk/blob/main/docs/morphology.md)
 - [Corpora, dictionary and WordNet](https://github.com/south-estonian-nlp/south-estonian-nltk/blob/main/docs/corpora-and-wordnet.md)
 - [Downloads](https://github.com/south-estonian-nlp/south-estonian-nltk/blob/main/docs/huggingface-hub.md)
-- [Adapters and CLI](https://github.com/south-estonian-nlp/south-estonian-nltk/blob/main/docs/adapters-and-cli.md)
+- [EstNLTK, other adapters and command line](https://github.com/south-estonian-nlp/south-estonian-nltk/blob/main/docs/adapters-and-cli.md)
 - [Tutorials](https://github.com/south-estonian-nlp/south-estonian-nltk/blob/main/tutorials/README.md)
 
 ## Licence

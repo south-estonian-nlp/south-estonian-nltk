@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 title: "South Estonian NLTK"
 type: software
-abstract: "A local-first Python NLP toolkit for eight South Estonian varieties."
+abstract: "A local-first Python NLP toolkit for seven South Estonian varieties."
 authors:
   - given-names: "Leo-Martin"
     family-names: "Pala"
