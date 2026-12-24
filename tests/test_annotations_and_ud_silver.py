@@ -142,11 +142,27 @@ class TestAnnotationsAndUdSilver(unittest.TestCase):
             high = reader.records("ner", "vro", split="train", min_confidence=0.9)
             self.assertEqual([r.item_id for r in high], ["ner:vro:1"])
 
+    def test_annotation_reader_split_folders(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            for split, text in (("train", "Tere"), ("dev", "Hüvvä"), ("test", "Aituma")):
+                folder = Path(tmp) / "annotations" / "sentiment" / split
+                folder.mkdir(parents=True)
+                with gzip.open(folder / "vro.jsonl.gz", "wt", encoding="utf-8") as fh:
+                    fh.write(json.dumps({"unit_id": f"fiu_vrowiki:{split}:s0", "doc_id": f"fiu_vrowiki:{split}",
+                                         "text": text, "output": {}, "confidence": None}) + "\n")
+            reader = AnnotationReader(tmp, auto_download=False)
+            self.assertEqual(reader.langs("sentiment"), ("vro",))
+            self.assertEqual([(r.split, r.text) for r in reader.iter("sentiment", "vro")],
+                             [("train", "Tere"), ("dev", "Hüvvä"), ("test", "Aituma")])
+            (row,) = reader.records("sentiment", "vro", split="dev")
+            self.assertEqual((row.item_id, row.source_slug, row.confidence),
+                             ("sentiment:vro:fiu_vrowiki:dev:s0", "fiu_vrowiki", 0.0))
+
     def test_ud_reader_supports_conllu_gz(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             ud_dir = Path(tmp) / "ud"
             ud_dir.mkdir(parents=True)
-            gz_path = ud_dir / "vro-ud-silver_train.conllu.gz"
+            gz_path = ud_dir / "vro-ud-train.conllu.gz"
             with gzip.open(gz_path, "wt", encoding="utf-8") as fh:
                 fh.write(SAMPLE_CONLLU)
 
@@ -155,8 +171,8 @@ class TestAnnotationsAndUdSilver(unittest.TestCase):
             self.assertEqual(parsed[0].rows[1].lemma, "käümä")
 
             reader = UDCorpusReader(ud_dir, resource="ud-silver", auto_download=False)
-            self.assertEqual(reader.splits("vro"), ("silver_train",))
-            sents = list(reader.sents("vro", split="silver_train"))
+            self.assertEqual(reader.splits("vro"), ("train",))
+            sents = list(reader.sents("vro", split="train"))
             self.assertEqual(sents, [("Ma", "käve", "Võroh", ".")])
 
         self.assertIsInstance(annotations, AnnotationReader)

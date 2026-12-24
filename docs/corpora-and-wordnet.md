@@ -68,7 +68,7 @@ Both are machine made and in a gated dataset: accept its terms on Hugging Face, 
 ```python
 from south_estonian_nltk.corpus import annotations, ud
 
-ud.splits("vro")                                  # ('dev', 'silver_train', 'test')
+ud.splits("vro")                                  # ('dev', 'test', 'train')
 next(iter(ud.tagged_sents("vro", split="dev")))
 
 annotations.tasks()

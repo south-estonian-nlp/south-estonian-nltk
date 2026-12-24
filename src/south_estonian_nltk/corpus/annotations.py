@@ -34,6 +34,7 @@ ANNOTATION_TASKS: tuple[str, ...] = (
 )
 
 
+SPLITS = ("train", "dev", "test")
 DEFAULT_MODEL = "muse-ember-1.1"
 DEFAULT_TIER = "silver"
 # Tasks whose input is the text split at spaces, unless the record has its own tokens.
@@ -131,7 +132,7 @@ class AnnotationRecord:
 class AnnotationReader:
     """Lazy reader for South Estonian silver multi-task NLP annotations.
 
-    Resolves per-task, per-variety ``annotations/{task}/{lang}.jsonl.gz`` files on demand
+    Resolves ``annotations/{task}/{split}/{lang}.jsonl.gz`` files on demand
     from a local directory, ``SE_DATA_DIR``, or Hugging Face Hub
     (default: gated public dataset ``south-estonian-nlp/south-estonian-annotations-silver``).
     """
@@ -163,27 +164,37 @@ class AnnotationReader:
         except ResourceUnavailable:
             return None
 
-    def _resolve_file(self, task: str, lang: str) -> Path:
+    def _resolve_files(
+        self, task: str, lang: str, splits: set[str] | None,
+    ) -> list[tuple[str | None, Path]]:
+        """Return the files to read with the split each one holds.
+
+        An older bundle has one file per variety and the split in every row; its split is None."""
         lang_code = variety(lang)
-        rel = f"{task}/{lang_code}.jsonl.gz"
-        if self._explicit_path is not None:
-            for cand in (
-                self._explicit_path / "annotations" / rel,
-                self._explicit_path / rel,
-                self._explicit_path / f"{task}/{lang_code}.jsonl",
-                self._explicit_path / "annotations" / f"{task}/{lang_code}.jsonl",
-            ):
-                if cand.is_file():
-                    return cand
-            raise ResourceUnavailable(
-                f"Annotation file for task={task!r}, lang={lang_code!r} not found under {self._explicit_path}."
-            )
-        return resolve_resource(
-            "annotations",
-            filename=rel,
-            token=self._token,
-            repo_id=self._repo_id,
-            auto_download=self._auto_download,
+        wanted = [s for s in SPLITS if splits is None or s in splits]
+        if self._explicit_path is None:
+            found = []
+            for split in wanted:
+                try:
+                    found.append((split, resolve_resource(
+                        "annotations",
+                        filename=f"{task}/{split}/{lang_code}.jsonl.gz",
+                        token=self._token,
+                        repo_id=self._repo_id,
+                        auto_download=self._auto_download,
+                    )))
+                except ResourceUnavailable:
+                    if not found and split == wanted[-1]:
+                        raise
+            return found
+        for root in (self._explicit_path / "annotations" / task, self._explicit_path / task):
+            for suffix in (".jsonl.gz", ".jsonl"):
+                if (whole := root / f"{lang_code}{suffix}").is_file():
+                    return [(None, whole)]
+                if any((root / s / f"{lang_code}{suffix}").is_file() for s in SPLITS):
+                    return [(s, p) for s in wanted if (p := root / s / f"{lang_code}{suffix}").is_file()]
+        raise ResourceUnavailable(
+            f"Annotation file for task={task!r}, lang={lang_code!r} not found under {self._explicit_path}."
         )
 
     def tasks(self) -> tuple[str, ...]:
@@ -205,12 +216,25 @@ class AnnotationReader:
         for d in dirs:
             if not d.is_dir():
                 continue
-            for f in d.iterdir():
+            for f in d.rglob("*"):
                 if f.name.endswith(".jsonl.gz"):
                     found.add(f.name[: -len(".jsonl.gz")])
                 elif f.name.endswith(".jsonl"):
                     found.add(f.name[: -len(".jsonl")])
         return tuple(sorted(found))
+
+    def _rows(self, task: str, lang: str, splits: set[str] | None) -> Iterator[dict[str, Any]]:
+        for file_split, path in self._resolve_files(task, lang, splits):
+            opener = gzip.open if path.suffix == ".gz" else open
+            with opener(path, "rt", encoding="utf-8") as fh:
+                for line in fh:
+                    if not line.strip():
+                        continue
+                    row = restore_annotation(json.loads(line), task, variety(lang))
+                    if file_split is not None:
+                        row["split"] = file_split
+                    if splits is None or row.get("split") in splits:
+                        yield row
 
     def iter(
         self,
@@ -225,49 +249,40 @@ class AnnotationReader:
         limit: int | None = None,
     ) -> Iterator[AnnotationRecord]:
         """Stream ``AnnotationRecord`` objects for a single task and South Estonian variety."""
-        path = self._resolve_file(task, lang)
         splits = _normalize_str_set(split)
         sources = _normalize_str_set(source)
         tiers = _normalize_str_set(tier)
         models = _normalize_str_set(model)
 
-        opener = gzip.open if path.suffix == ".gz" else open
         yielded = 0
-        with opener(path, "rt", encoding="utf-8") as fh:
-            for line in fh:
-                line = line.strip()
-                if not line:
-                    continue
-                row = restore_annotation(json.loads(line), task, variety(lang))
-                if splits is not None and row.get("split") not in splits:
-                    continue
-                if sources is not None and row.get("source_slug") not in sources:
-                    continue
-                if tiers is not None and row.get("tier") not in tiers:
-                    continue
-                if models is not None and row.get("model") not in models:
-                    continue
-                conf = float(row.get("confidence") or 0.0)
-                if min_confidence is not None and conf < min_confidence:
-                    continue
-                yield AnnotationRecord(
-                    item_id=str(row["item_id"]),
-                    task=str(row.get("task") or task),
-                    lang=str(row.get("lang") or variety(lang)),
-                    doc_id=str(row.get("doc_id") or ""),
-                    source_slug=str(row.get("source_slug") or ""),
-                    split=str(row.get("split") or ""),
-                    text=str(row.get("text") or ""),
-                    input=row.get("input"),
-                    output=row.get("output"),
-                    confidence=conf,
-                    tier=str(row.get("tier") or "silver"),
-                    model=str(row.get("model") or ""),
-                    created_at=str(row.get("created_at") or ""),
-                )
-                yielded += 1
-                if limit is not None and yielded >= limit:
-                    return
+        for row in self._rows(task, lang, splits):
+            if sources is not None and row.get("source_slug") not in sources:
+                continue
+            if tiers is not None and row.get("tier") not in tiers:
+                continue
+            if models is not None and row.get("model") not in models:
+                continue
+            conf = float(row.get("confidence") or 0.0)
+            if min_confidence is not None and conf < min_confidence:
+                continue
+            yield AnnotationRecord(
+                item_id=str(row["item_id"]),
+                task=str(row.get("task") or task),
+                lang=str(row.get("lang") or variety(lang)),
+                doc_id=str(row.get("doc_id") or ""),
+                source_slug=str(row.get("source_slug") or ""),
+                split=str(row.get("split") or ""),
+                text=str(row.get("text") or ""),
+                input=row.get("input"),
+                output=row.get("output"),
+                confidence=conf,
+                tier=str(row.get("tier") or "silver"),
+                model=str(row.get("model") or ""),
+                created_at=str(row.get("created_at") or ""),
+            )
+            yielded += 1
+            if limit is not None and yielded >= limit:
+                return
 
     def records(
         self,

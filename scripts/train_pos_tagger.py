@@ -54,8 +54,8 @@ def held_out() -> set[str]:
 
 def training_sentences(lang: str, extra: Path | None, skip: set[str]) -> list[list[tuple[str, str]]]:
     sentences = []
-    if "silver_train" in ud_silver.splits(lang):
-        sentences += [pairs(s) for s in ud_silver.parsed_sents(lang, split="silver_train")
+    if "train" in ud_silver.splits(lang):
+        sentences += [pairs(s) for s in ud_silver.parsed_sents(lang, split="train")
                       if s.comment("license") in LICENSES]
     if extra and (extra / f"{lang}.conllu").is_file():
         sentences += [pairs(s) for s in read_conllu(extra / f"{lang}.conllu")]

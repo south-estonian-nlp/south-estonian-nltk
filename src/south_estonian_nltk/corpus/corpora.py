@@ -58,9 +58,10 @@ def _normalize_folded_set(value: str | Iterable[str] | None) -> set[str] | None:
     return {item.strip().casefold() for item in raw if item and item.strip()}
 
 
-# Short names for engines that are stored under one long name per variety.
+# One name for an engine that has several in the data. The long ones are from older bundles.
 ENGINE_ALIASES = {
-    "smugri3": ("local-tartuNLP/smugri3_14-finno-ugric-nmt",
+    "smugri3": ("smugri3", "smugri3-via-vro",
+                "local-tartuNLP/smugri3_14-finno-ugric-nmt",
                 "local-tartuNLP/smugri3_14-finno-ugric-nmt-seto-via-vro"),
 }
 
@@ -1013,7 +1014,7 @@ class ParallelCorpusReader:
     def quality_scores(self, lang: str | None = None, *, target_lang: str | None = None,
                        engine: str | Iterable[str] | None = None,
                        limit: int | None = None) -> Iterator[QualityRubric]:
-        """Stream fine-grained 4-decimal translation quality rubric records from `parallel-quality`."""
+        """Stream the ten quality scores of each translation from `parallel-quality`. The overall score is in `pairs()`."""
         lang_code = variety(lang) if lang is not None else None
         allowed_engines = _normalize_str_set(engine)
         filename = f"{lang_code}_{target_lang}.jsonl.gz" if (lang_code and target_lang) else None

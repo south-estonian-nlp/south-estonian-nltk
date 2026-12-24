@@ -255,6 +255,17 @@ class WordNetAndCorpusTests(unittest.TestCase):
             self.assertEqual(rubrics[0].q_overall, 0.0812)
             self.assertEqual(rubrics[0].scores["meaning_correspondence"], 0.0313)
 
+    def test_plain_engine_names(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "parallel").mkdir()
+            (Path(tmp) / "parallel-mt").mkdir()
+            with gzip.open(Path(tmp) / "parallel-mt/seto_et.jsonl.gz", "wt", encoding="utf-8") as fh:
+                for i, engine in enumerate(("smugri3", "smugri3-via-vro", "tartunlp-v2")):
+                    fh.write(json.dumps({"unit_id": f"wiki:{i}:s0", "source_text": "a", "target_text": "b",
+                                         "origin": "mt", "engine": engine}) + "\n")
+            pairs = ParallelCorpusReader(Path(tmp) / "parallel", auto_download=False).pairs(lang="seto", engine="smugri3", include_mt=True)
+            self.assertEqual([p.engine for p in pairs], ["smugri3", "smugri3-via-vro"])
+
     def test_choose_translation_engine(self):
         smugri = "local-tartuNLP/smugri3_14-finno-ugric-nmt"
 
