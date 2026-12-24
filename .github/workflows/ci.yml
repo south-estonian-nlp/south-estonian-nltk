@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Pinned, because ruff's default rules change between versions.
+      - run: python -m pip install ruff==0.17.8
+      - run: ruff check .
+
+  test:
+    name: Tests (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      # The base package has no runtime dependencies, so a plain install is
+      # enough. Tests that need GiellaLT, models or corpora skip themselves.
+      - name: Install
+        run: python -m pip install .
+
+      - name: Run tests against the installed package
+        run: python -m unittest discover -s tests -v
+
+      - name: CLI smoke test
+        run: |
+          se-nlp --version
+          se-nlp pos --lang vro "Mi kõnõlõ kiilt."
+
+  build:
+    name: Build wheel
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install build
+      - run: python -m build
+      - name: Check the wheel includes the bundled data and its notice
+        run: |
+          python - <<'EOF'
+          import glob, zipfile
+          names = zipfile.ZipFile(glob.glob("dist/*.whl")[0]).namelist()
+          for need in ("south_estonian_nltk/data/pos_tagger.json.gz",
+                       "south_estonian_nltk/data/gazetteer.jsonl.gz",
+                       "south_estonian_nltk/data/NOTICE"):
+              assert need in names, f"missing from wheel: {need}"
+          print("wheel OK:", len(names), "files")
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/

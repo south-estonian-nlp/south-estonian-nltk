@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "south-estonian-nltk"
+version = "0.1.0"
+description = "A local-first Python NLP toolkit for eight South Estonian varieties"
+readme = "README.md"
+license = "MIT AND CC-BY-SA-4.0"
+license-files = ["LICENSE", "src/south_estonian_nltk/data/NOTICE"]
+requires-python = ">=3.11"
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/south-estonian-nlp/south-estonian-nltk"
+Repository = "https://github.com/south-estonian-nlp/south-estonian-nltk"
+
+[project.optional-dependencies]
+hub = ["huggingface_hub>=0.25"]
+ud = ["stanza>=1.8,<2", "torch>=2.2,<2.16"]
+ner = ["stanza>=1.8,<2", "torch>=2.2,<2.16"]
+lid = ["numpy>=1.26,<3", "huggingface_hub>=0.25"]
+mt = ["torch>=2.6", "huggingface_hub>=0.25", "transformers>=4.56,<5", "sentencepiece>=0.2", "safetensors>=0.4"]
+estnltk = ["estnltk>=1.7,<2"]
+
+[project.scripts]
+se-nlp = "south_estonian_nltk.__main__:main"
+
+[tool.setuptools.package-data]
+south_estonian_nltk = ["py.typed", "data/*.json.gz", "data/*.jsonl.gz", "data/estonian_rules/*.json", "data/NOTICE"]

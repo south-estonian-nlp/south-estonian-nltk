@@ -1,0 +1,18 @@
+Data bundled with South Estonian NLTK
+
+The Python code is MIT licensed. The files in this folder are data with their own
+licences.
+
+gazetteer.jsonl.gz and names.json.gz (place, organisation and person names): CC BY-SA 4.0
+  - Page titles from the Võro Wikipedia, by its contributors, CC BY-SA 4.0.
+    https://fiu-vro.wikipedia.org/
+    https://creativecommons.org/licenses/by-sa/4.0/
+  - Wikidata labels, CC0 1.0. https://www.wikidata.org/
+  - Given names and surnames collected for this toolkit.
+  Changes: titles were filtered, typed and split into name parts.
+
+pos_tagger.json.gz (part-of-speech model): CC BY-SA 4.0
+  - South Estonian silver treebanks, CC BY-SA 3.0 and 4.0 sentences.
+    https://huggingface.co/datasets/south-estonian-nlp/south-estonian-annotations-silver
+  - Further machine-annotated South Estonian sentences.
+  - Changes: a short list of particle words was relabelled PART before training.

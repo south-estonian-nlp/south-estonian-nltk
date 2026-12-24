@@ -1,0 +1,73 @@
+"""NLTK-style lazy corpus, dictionary, stopwords, WordNet, bag-of-words, UD treebank, and parallel readers."""
+from .annotations import (
+    ANNOTATION_TASKS,
+    AnnotationReader,
+    AnnotationRecord,
+    annotations,
+)
+from .corpora import (
+    CorpusUnit,
+    DocMeta,
+    EngineMeta,
+    ParallelConcordanceHit,
+    ParallelCorpusReader,
+    ParallelPair,
+    QualityRubric,
+    SourceMeta,
+    TextCorpusReader,
+    WordBagReader,
+    WordEntry,
+    corpora,
+    parallel,
+    words,
+)
+from .dictionary import (
+    DictCognate,
+    DictDefinition,
+    DictEntry,
+    DictExample,
+    DictInflection,
+    DictionaryReader,
+    dictionary,
+)
+from .stopwords import STOPWORDS, StopwordsReader, stopwords
+from .ud import UDCorpusReader, ud, ud_silver
+from .wordnet import LemmaSense, Synset, WordNetReader, wordnet
+
+__all__ = [
+    "ANNOTATION_TASKS",
+    "STOPWORDS",
+    "AnnotationReader",
+    "AnnotationRecord",
+    "CorpusUnit",
+    "DictCognate",
+    "DictDefinition",
+    "DictEntry",
+    "DictExample",
+    "DictInflection",
+    "DictionaryReader",
+    "DocMeta",
+    "EngineMeta",
+    "LemmaSense",
+    "ParallelConcordanceHit",
+    "ParallelCorpusReader",
+    "ParallelPair",
+    "QualityRubric",
+    "SourceMeta",
+    "StopwordsReader",
+    "Synset",
+    "TextCorpusReader",
+    "UDCorpusReader",
+    "WordBagReader",
+    "WordEntry",
+    "WordNetReader",
+    "annotations",
+    "corpora",
+    "dictionary",
+    "parallel",
+    "stopwords",
+    "ud",
+    "ud_silver",
+    "wordnet",
+    "words",
+]
