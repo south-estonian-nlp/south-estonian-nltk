@@ -10,7 +10,7 @@
   <a href="https://github.com/south-estonian-nlp/south-estonian-nltk/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/south-estonian-nlp/south-estonian-nltk/ci.yml?branch=main&style=flat-square&label=CI&labelColor=18181B" alt="CI" /></a>
   <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/python-3.11%2B-FAF8F4?style=flat-square&labelColor=18181B" alt="Python 3.11+" /></a>
   <a href="https://github.com/south-estonian-nlp/south-estonian-nltk/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-D91C2B?style=flat-square&labelColor=18181B" alt="MIT License" /></a>
-  <a href="https://github.com/south-estonian-nlp/south-estonian-nltk/blob/main/pyproject.toml"><img src="https://img.shields.io/badge/version-0.1.0-FAF8F4?style=flat-square&labelColor=18181B" alt="Version 0.1.0" /></a>
+  <a href="https://pypi.org/project/south-estonian-nltk/"><img src="https://img.shields.io/pypi/v/south-estonian-nltk?style=flat-square&label=PyPI&color=FAF8F4&labelColor=18181B" alt="PyPI version" /></a>
   <a href="https://github.com/south-estonian-nlp/south-estonian-nltk/blob/main/pyproject.toml"><img src="https://img.shields.io/badge/dependencies-none-24345F?style=flat-square&labelColor=18181B" alt="No dependencies" /></a>
 </p>
 

@@ -1,5 +1,9 @@
 # Text and pipeline
 
+```sh
+pip install south-estonian-nltk
+```
+
 ## Tokenising
 
 ```python

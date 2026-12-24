@@ -1,5 +1,9 @@
 # Downloads
 
+```sh
+pip install "south-estonian-nltk[hub]"
+```
+
 ```python
 import south_estonian_nltk as se
 

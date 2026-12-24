@@ -2,7 +2,9 @@
 
 ## Language identification
 
-Needs `[lid]`.
+```sh
+pip install "south-estonian-nltk[lid]"
+```
 
 ```python
 from south_estonian_nltk import LanguageClassifier
@@ -17,7 +19,9 @@ Short Võro and Seto sentences are hard to tell apart; look at the confidence.
 
 ## EstNLTK
 
-Needs `[estnltk]`.
+```sh
+pip install "south-estonian-nltk[estnltk]"
+```
 
 ```python
 from estnltk import Text
@@ -33,7 +37,11 @@ It adds the layers `south_estonian` (tokens and morphology), `se_pos`, `se_ner`,
 
 ## Stanza and other parsers
 
-Needs `[ud]`. Stanza models are Estonian ones unless you train your own, so expect errors on South Estonian.
+```sh
+pip install "south-estonian-nltk[ud]"
+```
+
+Stanza models are Estonian ones unless you train your own, so expect errors on South Estonian.
 
 ```python
 from south_estonian_nltk import Pipeline
@@ -47,7 +55,11 @@ udpipe = ConlluCommand(["udpipe", "--tokenize", "--tag", "--parse", "model.udpip
 
 ## Translation
 
-Needs `[neural]` or `[mt]`. Uses [TartuNLP's SMUGRI model](https://huggingface.co/tartuNLP/m2m100_418M_smugri) (MIT) on your own machine. It translates Võro to and from et, en, fi, ru, hu, lv and no, and Seto into those.
+```sh
+pip install "south-estonian-nltk[mt]"
+```
+
+`[neural]` includes this too. Translation runs [TartuNLP's SMUGRI model](https://huggingface.co/tartuNLP/m2m100_418M_smugri) (MIT) on your own machine. It translates Võro to and from et, en, fi, ru, hu, lv and no, and Seto into those.
 
 ```python
 from south_estonian_nltk import SmugriTranslator

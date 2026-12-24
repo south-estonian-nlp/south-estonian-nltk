@@ -1,10 +1,14 @@
 # Corpora, dictionary and WordNet
 
+```sh
+pip install "south-estonian-nltk[hub]"
+```
+
 ```python
 from south_estonian_nltk.corpus import corpora, dictionary, parallel, stopwords, words, wordnet as wn
 ```
 
-Each reader downloads what it needs on first use (`[hub]` recommended) and keeps it in the cache. Which variety has what is listed in the [README](../README.md#what-each-variety-has).
+Each reader downloads what it needs on first use and keeps it in the cache. Which variety has what is listed in the [README](../README.md#what-each-variety-has).
 
 ## Text corpora
 

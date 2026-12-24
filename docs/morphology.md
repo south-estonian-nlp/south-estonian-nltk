@@ -4,6 +4,10 @@ Analysis, generation, hyphenation and spellchecking use GiellaLT finite-state mo
 
 ## Setup
 
+```sh
+pip install "south-estonian-nltk[hub]"
+```
+
 `Giella.from_hub()` and `Speller.from_hub()` download the models, or point `SE_GIELLA_ROOT` at a local folder. Everything runs in Python, except `disambiguate`, which needs `hfst-tokenise` and `vislcg3`, and the full grammar checker, which needs `divvun-checker`.
 
 ## Analysis and generation
