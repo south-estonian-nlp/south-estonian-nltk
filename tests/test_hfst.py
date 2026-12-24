@@ -4,8 +4,8 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from south_estonian_nltk import ResourceUnavailable, Speller
-from south_estonian_nltk._hfst import ZhfstSpeller
+from south_estonian_nltk import Giella, ResourceUnavailable, Speller
+from south_estonian_nltk._hfst import Transducer, ZhfstSpeller
 
 NONE = 0xFFFF
 TARGETS = 1 << 31
@@ -71,6 +71,24 @@ class ZhfstTests(unittest.TestCase):
         self.assertTrue(speller.check("").correct)
         with self.assertRaises(ResourceUnavailable):
             speller.check("kala", "seto")
+
+    def test_giella_needs_no_program(self):
+        """"kala" is a noun, or a verb at a higher weight. "@P.X.A@" and "@R.X.B@" never go together."""
+        symbols = ["@_EPSILON_SYMBOL_@", "a", "k", "l", "+N", "+V", "@P.X.A@", "@R.X.B@"]
+        arcs = [(0, 2, 2, 1, 0.0), (1, 1, 1, 2, 0.0), (2, 3, 3, 3, 0.0), (3, 1, 1, 4, 0.0), (4, 0, 5, 5, 2.0),
+                (4, 0, 4, 5, 1.0), (4, 6, 6, 6, 0.0), (6, 7, 7, 5, 0.0), (5, 0, 0, 5, 0.0)]
+        data = transducer(symbols, arcs, {5: 0.5})
+        self.assertEqual(Transducer(data).lookup("kala"), {"kala+N": 1.5, "kala+V": 2.5})
+        self.assertEqual(Transducer(data).lookup("kalu"), {})
+        path = self.root / "lang-vro/src/fst/analyser-gt-norm.hfstol"
+        path.parent.mkdir(parents=True)
+        path.write_bytes(data)
+        giella = Giella(self.root)
+        self.assertEqual(giella.capabilities("vro"), ("analyze",))
+        self.assertEqual([(a.lemma, a.pos, a.weight) for a in giella.analyze(" kala ")], [("kala", "N", 1.5), ("kala", "V", 2.5)])
+        self.assertEqual(giella.lemmatize("öö"), "öö")
+        with self.assertRaises(ResourceUnavailable):
+            giella.generate("kala", "N")
 
 
 if __name__ == "__main__":

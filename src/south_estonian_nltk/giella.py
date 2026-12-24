@@ -9,6 +9,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
+from ._hfst import Transducer
 from .text import variety
 
 MODEL_NAMES = {
@@ -126,13 +127,12 @@ def hyphenate(word: str, lang: str = "vro", *, giella: Giella | None = None) -> 
 
 
 class Giella:
-    """Batch wrapper for local GiellaLT optimized finite-state transducers."""
+    """Analyse, generate, hyphenate and disambiguate words with GiellaLT models."""
 
-    def __init__(self, root: str | Path, *, binary: str | Path | None = None, timeout: float = 30):
+    def __init__(self, root: str | Path, *, timeout: float = 30):
         self.root = Path(root).expanduser()
-        self.binary = str(binary or os.environ.get("SE_HFST_LOOKUP") or shutil.which("hfst-optimized-lookup")
-                          or self.root / ".tools/apertium/bin/hfst-optimized-lookup")
-        self.timeout = timeout
+        self.timeout = timeout  # for the outside programs that disambiguation uses
+        self._models: dict[Path, Transducer] = {}
 
     @classmethod
     def from_env(cls, **kwargs) -> Giella:
@@ -187,7 +187,6 @@ class Giella:
             os.environ.get(env_key),
             shutil.which(name),
             str(self.root / ".tools/apertium/bin" / name),
-            str(Path(self.binary).parent / name) if self.binary else None,
         )
         for cand in candidates:
             if cand and Path(cand).is_file():
@@ -198,9 +197,7 @@ class Giella:
 
     def capabilities(self, lang: str) -> tuple[str, ...]:
         lang = variety(lang)
-        caps: list[str] = []
-        if shutil.which(self.binary) or Path(self.binary).is_file():
-            caps.extend(tool for tool in MODEL_NAMES if self._model(tool, lang))
+        caps = [tool for tool in MODEL_NAMES if self._model(tool, lang)]
         if (
             self._bin_path("hfst-tokenise")
             and self._bin_path("vislcg3")
@@ -215,37 +212,16 @@ class Giella:
     def _lookup(self, values: Iterable[str], lang: str, tool: str) -> dict[str, tuple[tuple[str, float | None], ...]]:
         lang = variety(lang)
         model = self._model(tool, lang)
-        if model is None or not shutil.which(self.binary):
-            raise ResourceUnavailable(f"{tool} is unavailable for {lang}. Configure the HFST binary and GiellaLT model.")
+        if model is None:
+            raise ResourceUnavailable(f"No GiellaLT model to {tool} {lang} in {self.root}. Use Giella.from_hub().")
         original = list(dict.fromkeys(values))
         cleaned = {value: unicodedata.normalize("NFC", value.strip()) for value in original}
         if any(re.search(r"[\t\r\n\x00]", value) for value in original):
-            raise ValueError("Each HFST query must fit on a single line.")
-        buckets: dict[str, dict[str, float | None]] = {value: {} for value in cleaned.values() if value}
-        if not buckets:
-            return {value: () for value in original}
-        try:
-            result = subprocess.run([self.binary, "-q", str(model)], input="\n".join(buckets) + "\n",
-                                    text=True, encoding="utf-8", capture_output=True,
-                                    check=True, timeout=self.timeout)
-        except (OSError, subprocess.SubprocessError) as exc:
-            raise ResourceUnavailable(f"HFST {tool} failed for {lang}.") from exc
-        for line in result.stdout.splitlines():
-            parts = line.split("\t")
-            if (len(parts) < 2 or parts[0] not in buckets or not parts[1]
-                    or parts[1].endswith("+?") or (len(parts) > 2 and parts[2].strip() == "+?")):
-                continue
-            try:
-                weight = float(parts[2]) if len(parts) > 2 else None
-            except ValueError:
-                weight = None
-            if weight is not None and not float("-inf") < weight < float("inf"):
-                continue
-            targets = buckets[parts[0]]
-            old = targets.get(parts[1])
-            if parts[1] not in targets or (weight is not None and (old is None or weight < old)):
-                targets[parts[1]] = weight
-        return {value: tuple(sorted(buckets.get(key, {}).items(), key=lambda result: result[1] or 0))
+            raise ValueError("Each word must fit on a single line.")
+        if model not in self._models:
+            self._models[model] = Transducer(model.read_bytes())
+        found = {key: self._models[model].lookup(key) for key in set(cleaned.values()) if key}
+        return {value: tuple(sorted(found.get(key, {}).items(), key=lambda result: result[1]))
                 for value, key in cleaned.items()}
 
     def analyze(self, word: str, lang: str = "vro", *, descriptive: bool = False) -> tuple[Analysis, ...]:
@@ -302,7 +278,7 @@ class Giella:
         return self.hyphenate_many([word], lang)[word]
 
     def hyphenate_many(self, words: Iterable[str], lang: str = "vro") -> dict[str, tuple[str, ...]]:
-        """Hyphenate many words in one HFST call."""
+        """Hyphenate many words at once."""
         words = list(words)
         lang = variety(lang)
         source = lang if self._model("hyphenate", lang) else "vro"
@@ -315,7 +291,7 @@ class Giella:
         return self.syllabify_many([word], lang)[word]
 
     def syllabify_many(self, words: Iterable[str], lang: str = "vro") -> dict[str, tuple[str, ...]]:
-        """Split many words into syllables in one HFST call."""
+        """Split many words into syllables at once."""
         words = list(words)
         parts = {w: [p for p in w.split("-") if p.strip()] for w in words}
         best = self.hyphenate_many({p for ps in parts.values() for p in ps}, lang)

@@ -4,10 +4,7 @@ Analysis, generation, hyphenation and spellchecking use GiellaLT finite-state mo
 
 ## Setup
 
-1. Get the models: `Giella.from_hub()` or `Speller.from_hub()` downloads them, or point `SE_GIELLA_ROOT` at a local folder.
-2. For everything except spelling, install the HFST tools for `hfst-optimized-lookup`. On Debian and Ubuntu: `apt install hfst`. If it is not on your `PATH`, set `SE_HFST_LOOKUP`.
-
-Spelling needs no other programs.
+`Giella.from_hub()` and `Speller.from_hub()` download the models, or point `SE_GIELLA_ROOT` at a local folder. Everything runs in Python, except `disambiguate`, which needs `hfst-tokenise` and `vislcg3`, and the full grammar checker, which needs `divvun-checker`.
 
 ## Analysis and generation
 
@@ -18,7 +15,7 @@ giella = Giella.from_env()          # or Giella.from_hub(), or Giella("/path/to/
 for reading in giella.analyze("kiilu", "vro"):
     print(reading.lemma, reading.pos, reading.tags)
 
-giella.analyze_many(["kiilu", "kala"], "vro")   # one process for many words
+giella.analyze_many(["kiilu", "kala"], "vro")   # many words at once
 giella.lemmatize("kiilu", "vro", pos="N")
 giella.generate("kiil", "N+Sg+Gen", "vro")
 giella.syllabify("mõistma", "vro")

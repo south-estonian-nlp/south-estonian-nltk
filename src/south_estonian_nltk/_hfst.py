@@ -1,7 +1,8 @@
-"""Read HFST spellers (``.zhfst``) without the HFST programs.
+"""Read GiellaLT's HFST models without the HFST programs.
 
-A speller holds two weighted transducers in HFST's optimized-lookup format: a lexicon that
-accepts correct words, and an error model that rewrites a word into similar ones.
+Analysers, generators and hyphenators (``.hfstol``) are weighted transducers in HFST's
+optimized-lookup format. A speller (``.zhfst``) holds two of them: a lexicon that accepts
+correct words, and an error model that rewrites a word into similar ones.
 """
 from __future__ import annotations
 
@@ -25,7 +26,7 @@ class Transducer:
         if data[:5] != b"HFST\0":
             raise ValueError("Not an HFST file.")
         at = 8 + struct.unpack_from("<H", data, 5)[0]
-        _, symbols, indexes, _, _, _, weighted = struct.unpack_from("<HHIIIII", data, at)
+        inputs, symbols, indexes, _, _, _, weighted = struct.unpack_from("<HHIIIII", data, at)
         if not weighted:
             raise ValueError("Only weighted HFST transducers can be read.")
         at += 56
@@ -36,6 +37,9 @@ class Transducer:
             at = end + 1
         self.symbols[0] = ""
         self.number = {symbol: i for i, symbol in enumerate(self.symbols)}
+        self._longest: dict[str, list[str]] = {}  # input symbols by first letter, longest first
+        for symbol in sorted(self.symbols[1:inputs], key=len, reverse=True):
+            self._longest.setdefault(symbol[0], []).append(symbol)
         self.flags = {i: tuple(symbol[1:-1].split(".")) for i, symbol in enumerate(self.symbols)
                       if len(symbol) > 4 and symbol[0] == symbol[-1] == "@" and symbol[2] == "."}
         self.wildcards = {self.number[s] for s in (_IDENTITY, _UNKNOWN) if s in self.number}
@@ -79,6 +83,50 @@ class Transducer:
             elif into == _NONE or into > symbol and (symbol or into not in self.flags):
                 return
             at += 12
+
+
+    def _split(self, text: str) -> list[int] | None:
+        """Return the symbol numbers of a text, or None if it has an unknown letter."""
+        numbers, at = [], 0
+        while at < len(text):
+            symbol = next((s for s in self._longest.get(text[at], ()) if text.startswith(s, at)), None)
+            if symbol is None:
+                return None
+            numbers.append(self.number[symbol])
+            at += len(symbol)
+        return numbers
+
+    def lookup(self, text: str) -> dict[str, float]:
+        """Return every output for a text with its lowest weight, in the order HFST finds them."""
+        letters = self._split(text)
+        found: dict[str, float] = {}
+        if letters is None:
+            return found
+        stack, seen = [(0, 0, (), "", 0.0, 0)], {}
+        while stack:
+            at, state, flags, output, weight, free = stack.pop()
+            if free < 0:  # the end of the text, reached after everything that reads nothing
+                found[output] = min(weight, found.get(output, weight))
+                continue
+            node = at, state, flags, output
+            if node in seen and seen[node] <= weight:
+                continue
+            seen[node] = weight
+            # The last one added is read first.
+            if at == len(letters):
+                end = self.final(state)
+                if end is not None and weight + end < float("inf"):
+                    stack.append((at, state, flags, output, weight + end, -1))
+            else:
+                for _, out, target, cost in reversed(self.arcs(state, letters[at])):
+                    stack.append((at + 1, target, flags, output + self.symbols[out], weight + cost, 0))
+            if free < 500:  # a loop that reads nothing would never end
+                for into, out, target, cost in reversed(self.arcs(state, 0)):
+                    new = _step_flag(self.flags[into], flags) if into else flags
+                    if new is not None:
+                        letter = "" if out in self.flags else self.symbols[out]
+                        stack.append((at, target, new, output + letter, weight + cost, free + 1))
+        return found
 
 
 def _step_flag(flag: tuple[str, ...], state: tuple[tuple[str, str], ...]) -> tuple[tuple[str, str], ...] | None:
