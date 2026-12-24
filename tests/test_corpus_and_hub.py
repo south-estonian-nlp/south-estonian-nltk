@@ -300,6 +300,33 @@ class WordNetAndCorpusTests(unittest.TestCase):
                 with self.assertRaises(ResourceUnavailable):
                     texts(**kw)
 
+    def test_language_with_only_machine_translations(self):
+        from unittest.mock import patch
+
+        from south_estonian_nltk.hub import NotPublished
+        with tempfile.TemporaryDirectory() as tmp:
+            mt = Path(tmp) / "parallel-mt/seto_en.jsonl.gz"
+            mt.parent.mkdir()
+            with gzip.open(mt, "wt", encoding="utf-8") as fh:
+                fh.write(json.dumps({"unit_id": "wiki:a:s0", "source_text": "Tere.", "target_text": "Hello.",
+                                     "origin": "mt", "engine": "smugri3-via-vro"}) + "\n")
+            par = ParallelCorpusReader(auto_download=False)
+
+            def texts(error, **kw):
+                def resolve(resource, **_):
+                    if resource == "parallel":
+                        raise error("no file")
+                    return mt
+                with patch.object(par, "_resolve_resource_path", side_effect=resolve):
+                    return [p.target_text for p in par.pairs("seto", target_lang="en", **kw)]
+
+            for kw in ({"engine": "smugri3"}, {"include_mt": True}, {"origin": "mt"}, {"prefer": ("human", "smugri3")}):
+                self.assertEqual(texts(NotPublished, **kw), ["Hello."])
+            with self.assertRaisesRegex(NotPublished, "origin='mt'"):
+                texts(NotPublished)
+            with self.assertRaises(ResourceUnavailable):  # a failed download must not hide human translations
+                texts(ResourceUnavailable, prefer=("human", "smugri3"))
+
     def test_sqlite_holds_machine_translations_too(self):
         import sqlite3
         from unittest.mock import patch

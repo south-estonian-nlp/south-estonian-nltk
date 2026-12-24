@@ -43,6 +43,10 @@ PUBLISHED = {
 }
 
 
+class NotPublished(ResourceUnavailable):
+    """The dataset has no such file, as opposed to a failed download."""
+
+
 @dataclass(frozen=True, slots=True)
 class ResourceSpec:
     name: str
@@ -347,7 +351,7 @@ def download(resource: str, *, filename: str | None = None, token: str | None = 
     except ResourceUnavailable as exc:
         missing = "404" in str(exc) or "not found" in str(exc)
         if missing and filename and resource in PUBLISHED:
-            raise ResourceUnavailable(f"{PUBLISHED[resource]} ({filename} does not exist.)") from exc
+            raise NotPublished(f"{PUBLISHED[resource]} ({filename} does not exist.)") from exc
         raise
     if resource != "core":  # each part of "core" comes through here itself
         _show_terms(repo_id or RESOURCES[resource].default_repo, token=hf_token(token), revision=revision)

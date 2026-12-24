@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from ..giella import ResourceUnavailable
-from ..hub import resolve_resource
+from ..hub import NotPublished, resolve_resource
 from ..text import span_tokenize, variety
 
 CORPUS_LEVEL_DIRS = {
@@ -1138,7 +1138,12 @@ class ParallelCorpusReader:
 
         sources_to_read: list[Path] = []
         if not only_mt:
-            primary = self._resolve_resource_path("parallel", filename=filename)
+            try:
+                primary = self._resolve_resource_path("parallel", filename=filename)
+            except NotPublished as exc:  # such as English, which has only machine translations
+                if not want_mt:
+                    raise NotPublished(f"{exc} For machine translations, pass origin='mt'.") from exc
+                primary, named_mt = None, True
             if primary is not None:
                 sources_to_read.append(primary)
         if want_mt:
