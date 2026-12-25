@@ -61,7 +61,7 @@ se.redact("Jaan Kask, Riia 23, +372 5123 4567, jaan@example.ee")
 | Analysis | `analyze_sentiment`, `readability`, `lexical_diversity`, `split_compound`, `fuzzy_match` |
 | Documents | `Document`, `Pipeline`, `read_conllu`, `format_conllu` |
 | Models | `Giella`, `Speller`, `check_grammar`, `find_estonian_words`, `syllabify`, `hyphenate`, `LanguageClassifier`, `SmugriTranslator` |
-| Neural | `NeuralTagger` (tags, lemmas, names, syntax), `word_sense`, `correct_spelling` |
+| Neural | `NeuralTagger` (tags, lemmas, names, syntax), `word_sense`, `correct_spelling`, `Embedder` (search by meaning) |
 | Data | `south_estonian_nltk.corpus`: corpora, word lists, dictionary, parallel texts, WordNet, treebanks |
 
 The tagger, entity, clause and sentiment tools are small rule-based or statistical tools. Check their output before you rely on it. The part-of-speech tagger agrees with the machine-made silver treebanks on about 92% of Võro, 90% of Seto and 86–90% of Mulgi tokens.
