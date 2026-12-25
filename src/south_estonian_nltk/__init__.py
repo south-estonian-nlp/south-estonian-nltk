@@ -4,6 +4,7 @@ from .clauses import extract_phrases, extract_verb_chains, segment_clauses
 from .collocations import extract_collocations
 from .compounds import split_compound
 from .conllu import format_conllu, parse_conllu, read_conllu
+from .embeddings import Embedder
 from .estonian_words import find_estonian_words
 from .extractors import (
     extract_addresses,
@@ -49,6 +50,7 @@ __version__ = "0.1.0"
 __all__ = [
     "VARIETIES",
     "Document",
+    "Embedder",
     "Entity",
     "FreqDist",
     "GazetteerNER",
