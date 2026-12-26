@@ -28,4 +28,15 @@ estnltk = ["estnltk>=1.7,<2"]
 se-nlp = "south_estonian_nltk.__main__:main"
 
 [tool.setuptools.package-data]
-south_estonian_nltk = ["py.typed", "data/*.json.gz", "data/*.jsonl.gz", "data/estonian_rules/*.json", "data/NOTICE"]
+south_estonian_nltk = ["py.typed", "data/*.bin", "data/*.json.gz", "data/*.jsonl.gz", "data/estonian_rules/*.json", "data/NOTICE"]
+
+[tool.cibuildwheel]
+# One wheel per platform works for Python 3.11 and later.
+build = "cp311-*"
+archs = ["auto64"]
+environment = { SE_EXPECT_NATIVE = "1" }
+test-sources = ["tests", "scripts", "training"]
+test-command = "python -m unittest discover -s tests"
+
+[tool.cibuildwheel.macos]
+archs = ["x86_64", "arm64"]

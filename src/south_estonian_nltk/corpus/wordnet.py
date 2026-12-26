@@ -1,14 +1,19 @@
 from __future__ import annotations
 
+import gc
+import json
 import math
+import os
+import tempfile
 import unicodedata
 import xml.etree.ElementTree as ET
 from collections import defaultdict, deque
 from collections.abc import Iterator
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..hub import resolve_resource, unpacked
+from ..hub import resolve_resource, unpacked, unpacked_name
 from ..text import variety
 
 DC_NS = "{http://purl.org/dc/elements/1.1/}"
@@ -18,6 +23,21 @@ POS_ALIASES = {
     "a": "a", "adj": "a", "adjective": "a", "s": "a",
     "b": "b", "r": "b", "adv": "b", "adverb": "b",
 }
+
+
+_INDEXES = ("_by_lemma", "_by_ili", "_by_source", "_reverse_hypernyms")
+
+
+@contextmanager
+def _no_gc():
+    """Pause the garbage collector: it goes over half a million new objects again and again."""
+    running = gc.isenabled()
+    gc.disable()
+    try:
+        yield
+    finally:
+        if running:
+            gc.enable()
 
 
 def _norm_pos(pos: str | None) -> str | None:
@@ -267,8 +287,50 @@ class WordNetReader:
             auto_download=self._auto_download,
         )
         self._path = resolved
-        self._load_xml(unpacked(resolved))
+        # Reading the XML takes seconds, so what was read from a download is kept next to it.
+        saved = unpacked_name(resolved) if resolved.suffix in (".gz", ".xz") else None
+        saved = saved and saved.with_name(f"{saved.name}.v1.json")
+        with _no_gc():
+            if not (saved and self._load_saved(saved)):
+                self._load_xml(unpacked(resolved))
+                if saved:
+                    self._save(saved)
         self._loaded = True
+
+    def _load_saved(self, path: Path) -> bool:
+        try:
+            data = json.loads(path.read_bytes())
+            synsets = {
+                sid: Synset(self, sid, lang, pos, ili, source, defs,
+                            tuple([LemmaSense(*sense) for sense in senses]), tuple([(k, t) for k, t in rels]))
+                for sid, lang, pos, ili, source, defs, senses, rels in data["synsets"]
+            }
+            by_lang = {(lang, norm): sids for lang, norm, sids in data["by_lang_lemma"]}
+            indexes = [data[name] for name in _INDEXES]
+            langs = set(data["langs"])
+        except (OSError, ValueError, KeyError, TypeError):
+            return False  # not saved yet, or damaged: read the XML again
+        self._synsets, self._langs = synsets, langs
+        self._by_lang_lemma = defaultdict(list, by_lang)
+        for name, index in zip(_INDEXES, indexes, strict=True):
+            setattr(self, name, defaultdict(list, index))
+        return True
+
+    def _save(self, path: Path) -> None:
+        data = {
+            "synsets": [
+                (s.id, s.lang, s.pos, s.ili, s.source, s.definitions,
+                 [(x.lemma, x.lang, x.pos, x.synset_id, x.confidence, x.source) for x in s.lemmas()], s._relations)
+                for s in self._synsets.values()
+            ],
+            "by_lang_lemma": [(*key, sids) for key, sids in self._by_lang_lemma.items()],
+            "langs": sorted(self._langs),
+            **{name: getattr(self, name) for name in _INDEXES},
+        }
+        with suppress(OSError):  # it only saves time
+            with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as tmp:
+                tmp.write(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+            os.replace(tmp.name, path)
 
     def _load_xml(self, xml_path: Path) -> None:
         raw_synsets: dict[str, tuple[str, str, str, str | None, dict[str, str], list[tuple[str, str]]]] = {}

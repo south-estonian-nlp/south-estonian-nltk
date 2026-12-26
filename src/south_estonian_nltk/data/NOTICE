@@ -6,7 +6,7 @@ gazetteer.jsonl.gz and names.json.gz (place, organisation and person names)
   - Wikidata, CC0 1.0. https://www.wikidata.org/
   - Given names and surnames collected for this toolkit.
 
-pos_tagger.json.gz (part-of-speech model), trained on
+pos_tagger.bin (part-of-speech model), trained on
   - South Estonian silver treebanks, CC BY-SA 3.0 and 4.0 sentences.
     https://huggingface.co/datasets/south-estonian-nlp/south-estonian-annotations-silver
   - Further machine-annotated South Estonian sentences.

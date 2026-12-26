@@ -20,6 +20,33 @@ class POSTaggerTests(unittest.TestCase):
         self.assertGreaterEqual(len(t1.model.classes), 10)
         self.assertGreater(len(t1.model.weights), 1000)
 
+    def test_packed_model_equals_the_readable_one(self):
+        source = Path(__file__).resolve().parents[1] / "training" / "pos_tagger.json.gz"
+        if not source.is_file():
+            self.skipTest("the readable model is only in the repository")
+        readable, packed = POSTagger.load(source), POSTagger.default()
+        self.assertEqual(len(readable.model.weights), len(packed.model.weights))
+        self.assertEqual((readable.tagdict, readable.metadata), (packed.tagdict, packed.metadata))
+        self.assertEqual(readable.model._sorted_classes, packed.model._sorted_classes)
+        for feature in list(readable.model.weights)[::11]:
+            self.assertEqual(packed.model.weights.get(feature), readable.model.weights[feature], feature)
+
+    def test_packed_files(self):
+        tagger = POSTagger.train([("vro", [("Ma", "PRON"), ("olõ", "AUX"), ("koton", "NOUN")])] * 5, epochs=2)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = tagger.save(Path(tmp) / "small.bin")
+            restored = POSTagger.load(path)
+            for text in ("Ma olõ koton", "\ud800 olõ", ""):
+                self.assertEqual(restored.tag_spans(text), tagger.tag_spans(text))
+            path.write_bytes(path.read_bytes()[:-1])
+            with self.assertRaises(ValueError):
+                POSTagger.load(path)
+            path.write_bytes(b"something else")
+            with self.assertRaises(ValueError):
+                POSTagger.load(path)
+        with self.assertRaisesRegex(TypeError, "packed"):
+            restored.to_dict()
+
     def test_tag_across_four_varieties_and_exact_offsets(self):
         tagger = POSTagger.default()
         samples = [

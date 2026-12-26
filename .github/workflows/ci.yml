@@ -47,14 +47,43 @@ jobs:
 
       - name: Run tests against the installed package
         run: python -m unittest discover -s tests -v
+        env:
+          SE_EXPECT_NATIVE: "1"
+
+      - name: Run tests without the C module
+        run: |
+          SE_PURE_PYTHON=1 python -m pip install --force-reinstall --no-cache-dir .
+          python -c "from south_estonian_nltk import _hfst; assert _hfst._fst is None"
+          python -m unittest discover -s tests
 
       - name: CLI smoke test
         run: |
           se-nlp --version
           se-nlp pos --lang vro "Mi kõnõlõ kiilt."
 
+  wheels:
+    name: Wheel (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Builds the C module and runs the tests against the installed wheel.
+      - run: python -m pip install cibuildwheel==4.4.0
+      - run: python -m cibuildwheel --output-dir dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.os }}
+          path: dist/
+          if-no-files-found: error
+
   build:
-    name: Build wheel
+    name: Build pure-Python wheel
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -63,12 +92,14 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install build
       - run: python -m build
+        env:
+          SE_PURE_PYTHON: "1"
       - name: Check the wheel includes the bundled data and its notice
         run: |
           python - <<'EOF'
           import glob, zipfile
           names = zipfile.ZipFile(glob.glob("dist/*.whl")[0]).namelist()
-          for need in ("south_estonian_nltk/data/pos_tagger.json.gz",
+          for need in ("south_estonian_nltk/data/pos_tagger.bin",
                        "south_estonian_nltk/data/gazetteer.jsonl.gz",
                        "south_estonian_nltk/data/NOTICE"):
               assert need in names, f"missing from wheel: {need}"

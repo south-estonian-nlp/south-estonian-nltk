@@ -3,6 +3,9 @@
 Analysers, generators and hyphenators (``.hfstol``) are weighted transducers in HFST's
 optimized-lookup format. A speller (``.zhfst``) holds two of them: a lexicon that accepts
 correct words, and an error model that rewrites a word into similar ones.
+
+``_fst.c`` holds the searches in C. The Python versions here run when it is not built, and
+both must give the same answers in the same order.
 """
 from __future__ import annotations
 
@@ -12,6 +15,11 @@ import zipfile
 from collections.abc import Iterator
 from itertools import count
 from pathlib import Path
+
+try:
+    from . import _fst
+except ImportError:  # not built for this platform
+    _fst = None
 
 _TARGETS = 1 << 31  # states from here on point into the transition table
 _NONE = 0xFFFF
@@ -45,6 +53,24 @@ class Transducer:
         self.wildcards = {self.number[s] for s in (_IDENTITY, _UNKNOWN) if s in self.number}
         self._data, self._index, self._table = data, at, at + indexes * 6
         self._arcs: dict[tuple[int, int], list[tuple[int, int, int, float]]] = {}
+        self.native = _fst and self._native()
+
+    def _native(self) -> _fst.Fst:
+        """Return the same transducer for the C searches."""
+        features: dict[str, int] = {}
+        values: dict[str, int] = {}
+        flags = [(0, 0, 0)] * len(self.symbols)
+        for i, (kind, feature, *value) in self.flags.items():
+            number = values.setdefault(value[0], len(values) + 2) if value and value[0] else 0
+            flags[i] = ord(kind) if len(kind) == 1 else -1, features.setdefault(feature, len(features)), number
+        return _fst.Fst(self._data, self._index, self._table, [s.encode() for s in self.symbols], flags)
+
+    def __getstate__(self) -> dict:
+        return {**self.__dict__, "native": None, "_arcs": {}}
+
+    def __setstate__(self, state: dict) -> None:
+        self.__dict__.update(state)
+        self.native = _fst and self._native()
 
     def final(self, state: int) -> float | None:
         """Return the weight of ending in a state, or None if a word cannot end there."""
@@ -102,6 +128,8 @@ class Transducer:
         found: dict[str, float] = {}
         if letters is None:
             return found
+        if self.native:
+            return dict(self.native.lookup(letters))
         stack, seen = [(0, 0, (), "", 0.0, 0)], {}
         while stack:
             at, state, flags, output, weight, free = stack.pop()
@@ -171,6 +199,8 @@ class ZhfstSpeller:
     def is_correct(self, word: str) -> bool:
         lexicon = self.lexicon
         letters = [lexicon.number.get(char, -1) for char in word]
+        if lexicon.native:
+            return lexicon.native.is_correct(letters, list(lexicon.wildcards))
         stack, seen = [(0, 0, ())], set()
         while stack:
             node = stack.pop()
@@ -193,6 +223,12 @@ class ZhfstSpeller:
         """Return the closest correct words with their weights, best first."""
         errors, lexicon, order = self.errors, self.lexicon, count()
         letters = [errors.number.get(char, -1) for char in word]
+        if errors.native and lexicon.native:
+            found = dict(errors.native.suggest(
+                lexicon.native, [char.encode("utf-8", "surrogatepass") for char in word], letters,
+                [lexicon.number.get(char, -1) for char in word], self._to_lexicon,
+                list(errors.wildcards), list(lexicon.wildcards), limit, max_steps))
+            return self._ranked(word, found, limit)
         queue = [(0.0, next(order), 0, 0, 0, (), "", False)]
         seen, found, worst = set(), {}, 0.0
         for _ in range(max_steps):
@@ -233,6 +269,10 @@ class ZhfstSpeller:
                 for *_, step, price in self._lexicon_arcs(state, symbol):
                     heapq.heappush(queue, (weight + cost + price, next(order), after, target, step, flags,
                                            text + letter, False))
+        return self._ranked(word, found, limit)
+
+    @staticmethod
+    def _ranked(word: str, found: dict[str, float], limit: int) -> list[tuple[str, float]]:
         return sorted(found.items(), key=lambda item: (round(item[1], 3), *_unlike(word, item[0])))[:limit]
 
 

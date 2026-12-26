@@ -388,8 +388,34 @@ class WordNetAndCorpusTests(unittest.TestCase):
             packed.write_bytes(lzma.compress(SAMPLE_WN_XML.encode()))
             self.assertEqual(WordNetReader(packed, auto_download=False).langs(), ("seto", "vro"))
             self.assertEqual(unpacked(packed), unpacked(packed))
-            self.assertEqual(len(list((Path(tmp) / "unpacked").iterdir())), 1)
+            # The unpacked XML, and what the reader made of it.
+            self.assertEqual(len(list((Path(tmp) / "unpacked").iterdir())), 2)
             self.assertEqual(unpacked(Path(tmp)), Path(tmp))
+
+    def test_wordnet_is_read_from_xml_only_once(self):
+        import lzma
+        from unittest.mock import patch
+
+        def everything(reader):
+            return ([(s.id, s.lang, s.pos, s.ili, s.source, s.definitions, s.lemmas(), s._relations)
+                     for s in reader.all_synsets()], reader.stats(), reader._by_lemma, reader._by_lang_lemma,
+                    reader._by_ili, reader._by_source, reader._reverse_hypernyms)
+
+        with tempfile.TemporaryDirectory() as tmp, patch.dict("os.environ", {"SE_DATA_DIR": tmp}):
+            packed = Path(tmp) / "lewn.xml.xz"
+            packed.write_bytes(lzma.compress(SAMPLE_WN_XML.encode()))
+            first = everything(WordNetReader(packed, auto_download=False))
+            self.assertTrue(first[0])
+            with patch.object(WordNetReader, "_load_xml", side_effect=AssertionError("read again")):
+                self.assertEqual(everything(WordNetReader(packed, auto_download=False)), first)
+            # A damaged copy is made again.
+            saved = next((Path(tmp) / "unpacked").glob("*.json"))
+            for damage in (b"", b"{}", b"[]", saved.read_bytes()[:-9], b'{"synsets": [[1]]}'):
+                saved.write_bytes(damage)
+                self.assertEqual(everything(WordNetReader(packed, auto_download=False)), first)
+            # A new download is read.
+            packed.write_bytes(lzma.compress(SAMPLE_WN_XML.replace('language="seto"', 'language="mulgi"').encode()))
+            self.assertEqual(WordNetReader(packed, auto_download=False).langs(), ("mulgi", "vro"))
 
     def test_dictionary_sqlite_reader(self):
         with tempfile.TemporaryDirectory() as tmp:
