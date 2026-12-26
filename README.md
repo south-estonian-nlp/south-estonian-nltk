@@ -60,8 +60,8 @@ se.redact("Jaan Kask, Riia 23, +372 5123 4567, jaan@example.ee")
 | Extraction | `extract_dates_and_times`, `extract_numbers`, `extract_addresses`, `extract_contacts`, `redact` |
 | Analysis | `analyze_sentiment`, `readability`, `lexical_diversity`, `split_compound`, `fuzzy_match` |
 | Documents | `Document`, `Pipeline`, `read_conllu`, `format_conllu` |
-| Models | `Giella`, `Speller`, `check_grammar`, `find_estonian_words`, `syllabify`, `hyphenate`, `LanguageClassifier`, `SmugriTranslator` |
-| Neural | `NeuralTagger` (tags, lemmas, names, syntax), `word_sense`, `correct_spelling`, `Embedder` (search by meaning) |
+| Models | `Giella`, `Speller`, `check_grammar`, `find_estonian_words`, `syllabify`, `hyphenate`, `LanguageClassifier` |
+| Neural | `NeuralTagger` (tags, lemmas, names, syntax), `word_sense`, `correct_spelling`, `Embedder` (search by meaning), `Translator` (to and from Estonian and English) |
 | Data | `south_estonian_nltk.corpus`: corpora, word lists, dictionary, parallel texts, WordNet, treebanks |
 
 The tagger, entity, clause and sentiment tools are small rule-based or statistical tools. Check their output before you rely on it. The part-of-speech tagger agrees with the machine-made silver treebanks on about 92% of Võro, 90% of Seto and 86–90% of Mulgi tokens.
@@ -106,14 +106,14 @@ The package, including the bundled tagger model and name lists, is MIT ([LICENSE
 
 ## Citation
 
-Pala, L.-M. (2026). *[South Estonian NLTK](https://github.com/south-estonian-nlp/south-estonian-nltk)* (Version 0.1.0) [Computer software]. GitHub.
+Pala, L.-M. (2026). *[South Estonian NLTK](https://github.com/south-estonian-nlp/south-estonian-nltk)* (Version 0.2.0) [Computer software]. GitHub.
 
 ```bibtex
 @software{pala2026southestonian_nltk,
   author  = {Pala, Leo-Martin},
   title   = {South Estonian NLTK},
   year    = {2026},
-  version = {0.1.0},
+  version = {0.2.0},
   url     = {https://github.com/south-estonian-nlp/south-estonian-nltk}
 }
 ```

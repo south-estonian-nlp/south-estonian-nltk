@@ -44,9 +44,9 @@ from .text import (
     variety,
     word_tokenize,
 )
-from .translation import SmugriTranslator
+from .translation import SmugriTranslator, Translator
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 __all__ = [
     "VARIETIES",
     "Document",
@@ -66,6 +66,7 @@ __all__ = [
     "Speller",
     "SpellingFix",
     "Token",
+    "Translator",
     "analyze_sentiment",
     "bigrams",
     "check_grammar",

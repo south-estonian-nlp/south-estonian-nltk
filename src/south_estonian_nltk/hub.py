@@ -22,6 +22,8 @@ DEFAULT_GIELLA_REPO = "south-estonian-nlp/south-estonian-giellalt"
 DEFAULT_LID_REPO = "south-estonian-nlp/south-estonian-langid"
 DEFAULT_NEURAL_REPO = "south-estonian-nlp/south-estonian-estroberta"
 DEFAULT_EMBEDDINGS_REPO = "south-estonian-nlp/south-estonian-embeddings"
+DEFAULT_TRANSLATION_REPO = "south-estonian-nlp/suur-vanker"
+DEFAULT_SMALL_TRANSLATION_REPO = "south-estonian-nlp/vaike-vanker"
 
 # What to tell people when they download a dataset, and its licence files.
 DATASET_TERMS: dict[str, tuple[str, tuple[str, ...]]] = {
@@ -208,6 +210,26 @@ RESOURCES: dict[str, ResourceSpec] = {
         tier="model",
         public_repo_env="SE_HF_EMBEDDINGS_REPO",
         public_repo_default=DEFAULT_EMBEDDINGS_REPO,
+    ),
+    "translation": ResourceSpec(
+        name="translation",
+        repo_type="model",
+        hf_path="",
+        is_dir=True,
+        description="Translation between South Estonian varieties, Estonian and English (noncommercial)",
+        tier="model",
+        public_repo_env="SE_HF_TRANSLATION_REPO",
+        public_repo_default=DEFAULT_TRANSLATION_REPO,
+    ),
+    "translation-small": ResourceSpec(
+        name="translation-small",
+        repo_type="model",
+        hf_path="",
+        is_dir=True,
+        description="Smaller, faster translation between South Estonian varieties, Estonian and English (noncommercial)",
+        tier="model",
+        public_repo_env="SE_HF_SMALL_TRANSLATION_REPO",
+        public_repo_default=DEFAULT_SMALL_TRANSLATION_REPO,
     ),
 }
 

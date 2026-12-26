@@ -24,6 +24,8 @@ se.download("lid")       # language identification model
 | `lid` | language identification | `south-estonian-langid` |
 | `neural` | [neural tagger](neural.md) | `south-estonian-estroberta` |
 | `embeddings` | [sentence embeddings](neural.md#search-by-meaning) | `south-estonian-embeddings` |
+| `translation` | [Suur Vanker](adapters-and-cli.md#translation), translation model, noncommercial | `suur-vanker` |
+| `translation-small` | [Väike Vanker](adapters-and-cli.md#translation), smaller translation model, noncommercial | `vaike-vanker` |
 
 ## Gated data
 

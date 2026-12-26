@@ -59,13 +59,26 @@ udpipe = ConlluCommand(["udpipe", "--tokenize", "--tag", "--parse", "model.udpip
 pip install "south-estonian-nltk[mt]"
 ```
 
-`[neural]` includes this too. Translation runs [TartuNLP's SMUGRI model](https://huggingface.co/tartuNLP/m2m100_418M_smugri) (MIT) on your own machine. It translates Võro to and from et, en, fi, ru, hu, lv and no, and Seto into those.
+`[neural]` includes this too. Two models translate Võro, Seto and Mulgi to and from Estonian and English on your own machine. [Suur Vanker](https://huggingface.co/south-estonian-nlp/suur-vanker) is a little more accurate, [Väike Vanker](https://huggingface.co/south-estonian-nlp/vaike-vanker) is smaller and faster. Both are for noncommercial use (CC BY-NC-SA 4.0), and their pages list their accuracy.
+
+```python
+from south_estonian_nltk import Translator
+
+translator = Translator.from_hub()   # Suur Vanker, about 2.8 GB the first time. device="cuda" or "mps" for a GPU
+# translator = Translator.from_hub("vaike-vanker")   # about 1 GB
+translator.translate("Homme lähme vanaema juurde.", source="et", target="vro")
+translator.translate("Ma lää täämbä kuuli.", source="vro", target="en")
+```
+
+Long texts are split into pieces of whole sentences, up to 256 word pieces each. Line breaks are kept, and curly quotation marks become straight ones. Dialect transcription marks, such as the backtick in `` `ruttu ``, are removed from translations unless your text uses them. `tartu`, `lutsi`, `leivu`, `kraasna` and `old_south_estonian` also work, less well.
+
+For Finnish, Russian, Hungarian, Latvian and Norwegian, or for commercial use, there is [TartuNLP's SMUGRI model](https://huggingface.co/tartuNLP/m2m100_418M_smugri) (MIT). It translates Võro both ways and reads Seto as Võro.
 
 ```python
 from south_estonian_nltk import SmugriTranslator
 
 translator = SmugriTranslator.from_hub()   # about 2 GB the first time
-translator.translate("Ma lää täämbä kuuli.", source="vro", target="et")
+translator.translate("Ma lää täämbä kuuli.", source="vro", target="fi")
 ```
 
 ## Command line
