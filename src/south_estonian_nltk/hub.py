@@ -251,14 +251,19 @@ def cache_dir() -> Path:
     return Path.home() / ".cache" / "south_estonian"
 
 
+def unpacked_name(path: Path) -> Path:
+    """Where the unpacked copy of a compressed file goes. It changes when the file does."""
+    info = path.stat()
+    key = hashlib.sha256(f"{path.resolve()}|{info.st_size}|{info.st_mtime_ns}".encode()).hexdigest()[:16]
+    return cache_dir() / "unpacked" / f"{key}-{path.stem}"
+
+
 def unpacked(path: Path) -> Path:
     """Return `path`, or a cached unpacked copy when it is compressed."""
     openers = {".gz": gzip.open, ".xz": lzma.open}
     if path.suffix not in openers:
         return path
-    info = path.stat()
-    key = hashlib.sha256(f"{path.resolve()}|{info.st_size}|{info.st_mtime_ns}".encode()).hexdigest()[:16]
-    dest = cache_dir() / "unpacked" / f"{key}-{path.stem}"
+    dest = unpacked_name(path)
     if not dest.is_file():
         dest.parent.mkdir(parents=True, exist_ok=True)
         with openers[path.suffix](path, "rb") as raw, tempfile.NamedTemporaryFile(dir=dest.parent, delete=False) as tmp:

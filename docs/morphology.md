@@ -8,7 +8,7 @@ Analysis, generation, hyphenation and spellchecking use GiellaLT finite-state mo
 pip install "south-estonian-nltk[hub]"
 ```
 
-`Giella.from_hub()` and `Speller.from_hub()` download the models, or point `SE_GIELLA_ROOT` at a local folder. Everything runs in Python, except `disambiguate`, which needs `hfst-tokenise` and `vislcg3`, and the full grammar checker, which needs `divvun-checker`.
+`Giella.from_hub()` and `Speller.from_hub()` download the models, or point `SE_GIELLA_ROOT` at a local folder. The searches run in C where a wheel has them (Linux, macOS and Windows) and in Python elsewhere, with the same answers. Nothing else needs to be installed, except for `disambiguate` (`hfst-tokenise` and `vislcg3`) and the full grammar checker (`divvun-checker`).
 
 ## Analysis and generation
 

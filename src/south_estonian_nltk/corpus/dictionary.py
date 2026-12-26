@@ -118,6 +118,7 @@ class DictionaryReader:
         self._con: sqlite3.Connection | None = None
         self._con_path: Path | None = None
         self._tables: frozenset[str] | None = None
+        self._any_lang: dict[str, str] = {}
 
     def close(self) -> None:
         """Close the cached read-only SQLite connection if open."""
@@ -128,6 +129,7 @@ class DictionaryReader:
                 self._con = None
                 self._con_path = None
                 self._tables = None
+                self._any_lang = {}
 
     def __del__(self) -> None:
         self.close()
@@ -182,6 +184,21 @@ class DictionaryReader:
             (name,),
         ).fetchone()
         return row is not None
+
+    def _in_any_lang(self, con: sqlite3.Connection, table: str) -> str:
+        """Return a condition that is always true, "AND lang IN (every language of the table)".
+
+        The indexes start with the language. Without it SQLite reads all of an index to find a word.
+        """
+        if table not in self._any_lang:
+            try:
+                langs = [r[0] for r in con.execute(f"SELECT DISTINCT lang FROM {table}")]
+            except sqlite3.OperationalError:  # a dictionary of the user's own may lack the column
+                langs = []
+            usable = langs and all(isinstance(lang, str) for lang in langs)
+            quoted = ",".join("'" + lang.replace("'", "''") + "'" for lang in langs) if usable else ""
+            self._any_lang[table] = f" AND lang IN ({quoted})" if usable else ""
+        return self._any_lang[table]
 
     def _hydrate_entries(self, con: sqlite3.Connection, entry_rows: list[tuple]) -> tuple[DictEntry, ...]:
         if not entry_rows:
@@ -312,11 +329,11 @@ class DictionaryReader:
         entries = self._hydrate_entries(con, rows)
         return entries[0] if entries else None
 
-    @staticmethod
-    def _stored_key(con: sqlite3.Connection, key: str) -> str:
+    def _stored_key(self, con: sqlite3.Connection, key: str) -> str:
         """Headwords written with a stress dot, "(.)word", are stored without the dot."""
+        any_lang = self._in_any_lang(con, "dict_entries")
         for candidate in dict.fromkeys((key, key.replace(".", ""), f"(){key}")):
-            if con.execute("SELECT 1 FROM dict_entries WHERE lookup_key = ? LIMIT 1", (candidate,)).fetchone():
+            if con.execute(f"SELECT 1 FROM dict_entries WHERE lookup_key = ?{any_lang} LIMIT 1", (candidate,)).fetchone():
                 return candidate
         return key
 
@@ -335,21 +352,22 @@ class DictionaryReader:
             ).fetchone()
         else:
             row = con.execute(
-                "SELECT 1 FROM dict_entries WHERE lookup_key = ? LIMIT 1",
+                f"SELECT 1 FROM dict_entries WHERE lookup_key = ?{self._in_any_lang(con, 'dict_entries')} LIMIT 1",
                 (key,),
             ).fetchone()
         if row is not None:
             return True
         if include_inflections and self._has_table(con, "dict_inflections"):
+            any_lang = self._in_any_lang(con, "dict_inflections")
             if lang_code is not None:
                 row = con.execute(
                     "SELECT 1 FROM dict_inflections i JOIN dict_entries e ON e.id = i.entry_rowid "
-                    "WHERE i.lookup_key = ? AND e.lang = ? LIMIT 1",
+                    f"WHERE i.lookup_key = ?{any_lang.replace('lang', 'i.lang', 1)} AND e.lang = ? LIMIT 1",
                     (key, lang_code),
                 ).fetchone()
             else:
                 row = con.execute(
-                    "SELECT 1 FROM dict_inflections WHERE lookup_key = ? LIMIT 1",
+                    f"SELECT 1 FROM dict_inflections WHERE lookup_key = ?{any_lang} LIMIT 1",
                     (key,),
                 ).fetchone()
             return row is not None
@@ -387,7 +405,9 @@ class DictionaryReader:
         con = self._connect()
         clauses = ["e.lookup_key = ?"]
         params: list[object] = [key]
-        if lang_code is not None:
+        if lang_code is None:
+            clauses[0] += self._in_any_lang(con, "dict_entries").replace("lang", "e.lang", 1)
+        else:
             clauses.append("e.lang = ?")
             params.append(lang_code)
         if pos is not None:
@@ -408,7 +428,7 @@ class DictionaryReader:
         seen_ids = {int(r[0]) for r in rows}
 
         if include_inflections and len(rows) < limit and self._has_table(con, "dict_inflections"):
-            infl_clauses = ["i.lookup_key = ?"]
+            infl_clauses = ["i.lookup_key = ?" + self._in_any_lang(con, "dict_inflections").replace("lang", "i.lang", 1)]
             infl_params: list[object] = [key]
             if lang_code is not None:
                 infl_clauses.append("e.lang = ?")

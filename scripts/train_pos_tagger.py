@@ -24,7 +24,8 @@ from south_estonian_nltk.pos_tagger import POSTagger
 ROOT = Path(__file__).resolve().parents[1]
 VARIETIES = ("vro", "seto", "mulgi", "tartu", "leivu", "lutsi", "kraasna")
 LICENSES = {"CC-BY-SA-3.0", "CC-BY-SA-4.0"}
-OUTPUT = ROOT / "src" / "south_estonian_nltk" / "data" / "pos_tagger.json.gz"
+OUTPUT = ROOT / "training" / "pos_tagger.json.gz"  # readable, with feature names
+PACKED = ROOT / "src" / "south_estonian_nltk" / "data" / "pos_tagger.bin"  # the same model, bundled
 PARTICLES = frozenset({"ka", "kah", "kas", "õnnõ", "õnnõs", "ju", "vast", "esiki", "küll", "kül"})
 
 
@@ -91,6 +92,8 @@ def main() -> None:
                 gold = [(lang, pairs(s)) for s in ud_silver.parsed_sents(lang, split=split)]
                 print(f"{lang} {split}: {tagger.evaluate(gold)['token_accuracy']:.1%}")
     print(f"saved {tagger.save(args.output)} ({args.output.stat().st_size / 1e6:.1f} MB)")
+    if args.output == OUTPUT:
+        print(f"saved {tagger.save(PACKED)} ({PACKED.stat().st_size / 1e6:.1f} MB)")
 
 
 if __name__ == "__main__":

@@ -22,6 +22,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from . import _packed
 from .conllu import ConlluRow, ConlluSentence, format_conllu
 from .pipeline import Annotation
 from .text import NUMBER, Span, Token, sentence_spans, span_tokenize, variety
@@ -36,7 +37,7 @@ _NEUTRAL_VOWELS = frozenset("ei")
 _CLITIC_NEG_SUFFIXES = ("-iq", "-i'", "-i’", "-i", "-es", "-s", "-ki", "-gi", "-ka", "-ga")
 _UPOS_CORE = frozenset({"NOUN", "VERB", "ADJ", "ADV", "PRON", "AUX"})
 
-_DEFAULT_MODEL_NAME = "pos_tagger.json.gz"
+_DEFAULT_MODEL_NAME = "pos_tagger.bin"
 _PRIVATE_STRING = re.compile(r"@|https?:|www\.|\d{5,}")
 
 
@@ -131,7 +132,7 @@ class AveragedPerceptron:
     """Pure-Python multi-class averaged perceptron classifier."""
 
     def __init__(self, classes: Iterable[str] = ()) -> None:
-        self.weights: dict[str, dict[str, float]] = {}
+        self.weights: dict[str, dict[str, float]] | _packed.PackedWeights = {}
         self.classes: set[str] = set(classes)
         self._sorted_classes: tuple[str, ...] = tuple(sorted(self.classes))
         self._totals: dict[tuple[str, str], float] = defaultdict(float)
@@ -652,9 +653,14 @@ class POSTagger:
         return cls(model, tagdict, metadata=metadata)
 
     def save(self, path: str | Path) -> Path:
-        """Save the tagger to a ``.json`` or ``.json.gz`` file."""
+        """Save the tagger to a ``.json`` or ``.json.gz`` file, or to a ``.bin`` file, which loads much faster."""
         target = Path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
+        if target.suffix == ".bin":
+            model = self.model.to_dict()
+            _packed.write(target, model["classes"], model["weights"],
+                          {"metadata": self.metadata, "tagdict": self.tagdict})
+            return target
         payload = json.dumps(self.to_dict(), ensure_ascii=False, separators=(",", ":"))
         if target.suffix == ".gz" or target.name.endswith(".json.gz"):
             with gzip.open(target, "wt", encoding="utf-8", compresslevel=9) as fh:
@@ -665,8 +671,13 @@ class POSTagger:
 
     @classmethod
     def load(cls, path: str | Path) -> POSTagger:
-        """Load a tagger from a ``.json`` or ``.json.gz`` file."""
+        """Load a tagger from a ``.json``, ``.json.gz`` or ``.bin`` file."""
         source = Path(path)
+        if source.suffix == ".bin":
+            head, weights = _packed.read(source.read_bytes())
+            model = AveragedPerceptron(head["classes"])
+            model.weights = weights
+            return cls(model, head["tagdict"], metadata=head["metadata"])
         if source.suffix == ".gz" or source.name.endswith(".json.gz"):
             with gzip.open(source, "rt", encoding="utf-8") as fh:
                 data = json.load(fh)
