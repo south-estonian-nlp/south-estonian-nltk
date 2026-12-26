@@ -158,7 +158,7 @@ class TestZeroDepCLI(unittest.TestCase):
         return buf.getvalue()
 
     def test_cli_zero_dep_commands(self) -> None:
-        self.assertEqual(se.__version__, "0.2.0")
+        self.assertEqual(se.__version__, "0.2.1")
 
         toks = json.loads(self._run_cli("tokenize", "Mi kõnõlõ kiilt."))
         self.assertEqual(toks, ["Mi", "kõnõlõ", "kiilt", "."])

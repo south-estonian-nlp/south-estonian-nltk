@@ -106,14 +106,14 @@ The package, including the bundled tagger model and name lists, is MIT ([LICENSE
 
 ## Citation
 
-Pala, L.-M. (2026). *[South Estonian NLTK](https://github.com/south-estonian-nlp/south-estonian-nltk)* (Version 0.2.0) [Computer software]. GitHub.
+Pala, L.-M. (2026). *[South Estonian NLTK](https://github.com/south-estonian-nlp/south-estonian-nltk)* (Version 0.2.1) [Computer software]. GitHub.
 
 ```bibtex
 @software{pala2026southestonian_nltk,
   author  = {Pala, Leo-Martin},
   title   = {South Estonian NLTK},
   year    = {2026},
-  version = {0.2.0},
+  version = {0.2.1},
   url     = {https://github.com/south-estonian-nlp/south-estonian-nltk}
 }
 ```
