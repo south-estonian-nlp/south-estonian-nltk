@@ -46,7 +46,7 @@ from .text import (
 )
 from .translation import SmugriTranslator, Translator
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 __all__ = [
     "VARIETIES",
     "Document",
