@@ -468,6 +468,7 @@ class WordNetAndCorpusTests(unittest.TestCase):
             self.assertEqual(dr.search_definitions("keel", lang="vro")[0].entry_id, "synaq:kiil")
             self.assertEqual(dr.cognates("keel")[0].headword, "kiil")
             self.assertEqual(dr.localities("kiil", lang="vro"), {"Rõuge": 2, "Hargla": 1})
+            dr.close()  # Windows cannot delete an open file
 
 
 class HubAuthAndNLPTests(unittest.TestCase):
